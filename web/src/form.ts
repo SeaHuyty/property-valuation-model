@@ -1,6 +1,6 @@
 // The property being valued. Shared by the type tabs, the form and the map.
 import { reactive, watch } from 'vue'
-import type { PropertyInput } from '@/api'
+import type { PropertyInput } from '@/api/api'
 
 // Number fields hold '' or null when empty; empty ones are not sent, so the server fills in a typical value.
 type OptionalNumber = number | '' | null

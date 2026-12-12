@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
-import type { Options, Prediction } from '@/api'
+import type { Options, Prediction } from '@/api/api'
 import { DISTRICTS, PROVINCES, type LatLng } from '@/coordinates'
 import { form } from '@/form'
 import { shortUsd, usd } from '@/format'

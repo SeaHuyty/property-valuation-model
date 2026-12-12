@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import type { Options } from '@/api'
+import type { Options } from '@/api/api'
 import { form } from '@/form'
 import BoreyPicker from './BoreyPicker.vue'
 

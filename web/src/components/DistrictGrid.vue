@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Grid view before there is an estimate: the districts as cards instead of map pins.
 import { computed } from 'vue'
-import type { Options } from '@/api'
+import type { Options } from '@/api/api'
 import { form } from '@/form'
 import { usd } from '@/format'
 import PropertyArt from './PropertyArt.vue'

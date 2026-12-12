@@ -1,5 +1,5 @@
 // Compares a seller's asking price with the estimate and its likely range.
-import type { Prediction } from '@/api'
+import type { Prediction } from '@/api/api'
 import { usd } from '@/format'
 
 export interface Verdict {

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import type { Prediction } from '@/api'
+import type { Prediction } from '@/api/api'
 import { usd } from '@/format'
 import { checkPrice } from '@/priceCheck'
 import AppIcon from './AppIcon.vue'

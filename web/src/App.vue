@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref, shallowRef, watch } from 'vue'
-import { getOptions, predict, type Options, type Prediction } from '@/api'
+import { getOptions, predict, type Options, type Prediction } from '@/api/api'
 import AppIcon from '@/components/AppIcon.vue'
 import DistrictGrid from '@/components/DistrictGrid.vue'
 import DistrictMap from '@/components/DistrictMap.vue'

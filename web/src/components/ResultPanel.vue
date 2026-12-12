@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Comparable, Prediction } from '@/api'
+import type { Comparable, Prediction } from '@/api/api'
 import { form } from '@/form'
 import { usd } from '@/format'
 import AppIcon from './AppIcon.vue'
