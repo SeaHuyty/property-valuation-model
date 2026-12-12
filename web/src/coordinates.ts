@@ -1,0 +1,55 @@
+// Approximate centres, only for placing pins on the map. The training data has no coordinates.
+export type LatLng = [number, number]
+
+export const PROVINCES: Record<string, LatLng> = {
+  'Banteay Meanchey': [13.59, 102.97],
+  Battambang: [13.1, 103.2],
+  'Kampong Cham': [12.0, 105.46],
+  'Kampong Chhnang': [12.25, 104.67],
+  'Kampong Speu': [11.45, 104.52],
+  'Kampong Thom': [12.71, 104.89],
+  Kampot: [10.61, 104.18],
+  Kandal: [11.48, 104.95],
+  Kep: [10.48, 104.32],
+  'Koh Kong': [11.62, 102.98],
+  Kratie: [12.49, 106.02],
+  Mondulkiri: [12.45, 107.19],
+  'Oddar Meanchey': [14.18, 103.5],
+  Pailin: [12.85, 102.61],
+  'Phnom Penh': [11.555, 104.89],
+  'Preah Sihanouk': [10.63, 103.52],
+  'Siem Reap': [13.36, 103.86],
+  'Stung Treng': [13.53, 105.97],
+  'Svay Rieng': [11.09, 105.8],
+  Takeo: [10.99, 104.78],
+  'Tboung Khmum': [11.9, 105.66],
+}
+
+export const DISTRICTS: Record<string, LatLng> = {
+  // Phnom Penh
+  '7 Makara': [11.563, 104.91],
+  'Boeng Keng Kang': [11.546, 104.919],
+  'Chamkar Mon': [11.532, 104.933],
+  'Chbar Ampov': [11.522, 104.968],
+  'Chroy Changvar': [11.615, 104.936],
+  Dangkao: [11.475, 104.882],
+  'Daun Penh': [11.576, 104.925],
+  Kamboul: [11.545, 104.77],
+  'Mean Chey': [11.506, 104.918],
+  'Por Senchey': [11.532, 104.83],
+  'Prek Pnov': [11.65, 104.84],
+  'Russey Keo': [11.612, 104.905],
+  'Sen Sok': [11.588, 104.862],
+  'Tuol Kouk': [11.575, 104.893],
+  // the busiest districts elsewhere
+  'Akreiy Ksatr': [11.585, 104.965],
+  'Angk Snuol': [11.53, 104.73],
+  'Kien Svay': [11.47, 105.07],
+  'Mukh Kampul': [11.73, 104.95],
+  'Ta Khmau': [11.47, 104.945],
+  'Krong Preah Sihanouk': [10.627, 103.522],
+  'Siem Reap': [13.362, 103.86],
+  'Krong Kaeb': [10.483, 104.318],
+  'Paoy Paet': [13.66, 102.565],
+  Battambang: [13.1, 103.2],
+}
