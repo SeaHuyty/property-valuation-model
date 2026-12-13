@@ -1,5 +1,26 @@
+@import '@fontsource-variable/inter';
 @import 'tailwindcss';
 
 @theme {
-  --color-brand: hsla(160, 100%, 37%, 1);
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --color-ink: #111111;
+}
+
+@layer base {
+  body {
+    @apply bg-white text-ink antialiased;
+  }
+  button:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
+}
+
+@layer components {
+  .label {
+    @apply mb-1 block text-xs font-medium text-neutral-500;
+  }
+  .field {
+    @apply h-10 w-full rounded border border-neutral-300 bg-white px-3 text-sm text-ink placeholder:text-neutral-400 hover:border-neutral-500 focus:border-black focus:outline-1 focus:outline-black disabled:bg-neutral-100 disabled:opacity-60;
+  }
 }

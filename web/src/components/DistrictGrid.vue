@@ -1,0 +1,42 @@
+<script setup lang="ts">
+// Grid view before there is an estimate: the districts as cards instead of map pins.
+import { computed } from 'vue'
+import type { Options } from '@/api/api'
+import { form } from '@/form'
+import { usd } from '@/format'
+import PropertyArt from './PropertyArt.vue'
+
+const props = defineProps<{ options: Options }>()
+
+const stats = computed(() =>
+  props.options.district_stats
+    .filter((s) => s.property_type === form.property_type && s.province === form.province)
+    .sort((a, b) => b.listings - a.listings),
+)
+</script>
+
+<template>
+  <div>
+    <h2 class="text-base font-semibold">{{ form.property_type }} prices in {{ form.province }}</h2>
+    <p class="text-xs text-neutral-500">Median asking price per m². Choose a district, then estimate.</p>
+    <p v-if="!stats.length" class="mt-4 text-sm text-neutral-500">No listings of this type here.</p>
+    <ul class="mt-4 grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-3">
+      <li v-for="s in stats" :key="s.district">
+        <button
+          type="button"
+          class="w-full overflow-hidden rounded border text-left hover:border-black"
+          :class="form.district === s.district ? 'border-black ring-1 ring-black' : 'border-neutral-200'"
+          :aria-pressed="form.district === s.district"
+          @click="form.district = s.district"
+        >
+          <PropertyArt :type="form.property_type" class="h-20 w-full" />
+          <span class="block p-3">
+            <span class="block text-base font-bold">{{ usd(s.median_price_per_m2) }}</span>
+            <span class="block text-sm">{{ s.district }}</span>
+            <span class="block text-xs text-neutral-500">{{ s.listings }} listings</span>
+          </span>
+        </button>
+      </li>
+    </ul>
+  </div>
+</template>
