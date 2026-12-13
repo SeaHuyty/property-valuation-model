@@ -1,5 +1,10 @@
 """Data split and metrics shared by the neural network and the baselines,
-so every model is scored on the same held-out rows."""
+so every model is scored on the same held-out rows.
+
+Evaluation is stratified k-fold cross-validation: the rows are cut into `folds` parts (stratified by
+property_type); each fold is the test set once while the model trains on the rest, so every listing is
+scored exactly once, by a model that never saw it. Per-fold scores give mean +- std; the pooled
+out-of-fold predictions give one score over all rows."""
 from __future__ import annotations
 
 import json
@@ -8,19 +13,40 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import yaml
-from sklearn.model_selection import train_test_split
+from sklearn.model_selection import StratifiedKFold, train_test_split
 
 LAB = Path(__file__).resolve().parents[1]
 
 
-def load_splits(path, test_size=0.2, val_size=0.1, seed=42):
-    """Return train, val, test DataFrames, stratified by property_type.
-    val is carved out of the training part (used only for early stopping / tuning)."""
+def load_data(path) -> pd.DataFrame:
     path = Path(path)
-    d = pd.read_csv(path if path.is_absolute() else LAB / path, encoding="utf-8-sig", low_memory=False)
-    train, test = train_test_split(d, test_size=test_size, random_state=seed, stratify=d["property_type"])
-    train, val = train_test_split(train, test_size=val_size, random_state=seed, stratify=train["property_type"])
+    return pd.read_csv(path if path.is_absolute() else LAB / path, encoding="utf-8-sig", low_memory=False)
+
+
+def load_splits(path, fold=0, folds=5, val_size=0.1, seed=42):
+    """Return train, val, test DataFrames for one fold of stratified k-fold CV (by property_type)."""
+    d = load_data(path).reset_index(names="row")
+    kf = StratifiedKFold(n_splits=folds, shuffle=True, random_state=seed)
+    train_idx, test_idx = list(kf.split(d, d["property_type"]))[fold]
+    train, test = d.iloc[train_idx], d.iloc[test_idx]
+    train, val = train_test_split(train, test_size=val_size, random_state=seed + fold, stratify=train["property_type"])
     return train.reset_index(drop=True), val.reset_index(drop=True), test.reset_index(drop=True)
+
+
+def cv_folds(cfg) -> list[int]:
+    return list(range(cfg["data"]["folds"]))
+
+
+def fold_splits(cfg, fold):
+    """load_splits with the config's data settings."""
+    dc = cfg["data"]
+    return load_splits(dc["path"], fold, dc["folds"], dc["val_size"], dc["seed"])
+
+
+def cv_id(cfg) -> dict:
+    """What makes two runs comparable: same data file, same folds."""
+    dc = cfg["data"]
+    return {"path": dc["path"], "folds": dc["folds"], "seed": dc["seed"]}
 
 
 def regression_metrics(y_true, y_pred) -> dict:
@@ -36,7 +62,6 @@ def regression_metrics(y_true, y_pred) -> dict:
         "rmse_log": float(np.sqrt(np.mean((np.log(p) - np.log(y)) ** 2))),
     }
 
-
 METRICS = ["rmse", "mae", "r2", "mape", "median_ape", "rmse_log"]
 
 
@@ -50,9 +75,10 @@ def evaluate(df, price, target="price_usd") -> dict:
     return out
 
 
-def summarize(seeds, runs) -> dict:
-    """mean / std / per-seed values for every split x group x metric."""
-    summary = {"seeds": list(seeds)}
+def summarize(cv, runs, oof=None, target="price_usd") -> dict:
+    """mean / std / per-fold values for every split x group x metric, plus metrics of the pooled
+    out-of-fold test predictions (`oof`: every row once) under "oof"."""
+    summary = {"cv": cv}
     for split in ("train", "val", "test"):
         groups = sorted(set().union(*(r[split].keys() for r in runs)))
         summary[split] = {}
@@ -61,7 +87,26 @@ def summarize(seeds, runs) -> dict:
             summary[split][g] = {k: {"mean": float(np.mean(v)), "std": float(np.std(v, ddof=1)) if len(v) > 1 else 0.0,
                                      "values": v}
                                  for k in METRICS for v in [[row[k] for row in rows]]}
+    if oof is not None:
+        summary["oof"] = evaluate(oof.rename(columns={"actual": target}), oof["predicted"], target)
     return summary
+
+
+def save_cv(out, cv, runs, preds, target="price_usd") -> dict:
+    """Write <out>/summary.json and <out>/oof_predictions.csv (all folds' test rows, in CSV order)."""
+    oof = pd.concat(preds).sort_values("row").reset_index(drop=True)
+    oof.to_csv(Path(out) / "oof_predictions.csv", index=False)
+    summary = summarize(cv, runs, oof, target)
+    json.dump(summary, open(Path(out) / "summary.json", "w"), indent=2)
+    return summary
+
+
+def test_predictions(test, price, target="price_usd", fold=None) -> pd.DataFrame:
+    preds = test[["row", "property_type", "district", target]].rename(columns={target: "actual"})
+    preds["predicted"] = np.asarray(price, float)
+    if fold is not None:
+        preds.insert(0, "fold", fold)
+    return preds
 
 
 # ---- shared driver for the notebook baselines (engines/median_baseline, linear_regression, ridge_regression)
@@ -73,48 +118,53 @@ def load_config(path=CONFIG) -> dict:
     return yaml.safe_load(open(path, encoding="utf-8"))
 
 
-def run_seeds(fit, cfg, out, seeds=None, verbose=True):
-    """Fit and score a baseline on every seed's split, save it like the NN does.
+def run_cv(fit, cfg, out, verbose=True):
+    """Fit and score a baseline on every CV fold, save it like the NN does.
 
-    fit(train, val, cfg) -> predict, where predict(df) returns log price.
-    Writes <out>/seed_<s>/{metrics.json, test_predictions.csv}, the first seed's files again in <out>/,
-    and <out>/summary.json. Returns (summary, [predict per seed]).
+    fit(train, val, cfg) -> predict, where predict(df) returns log price (folds run in order 0..k-1).
+    Writes <out>/fold_<k>/{metrics.json, test_predictions.csv}, the first fold's metrics.json again in <out>/
+    (marks the run folder), <out>/oof_predictions.csv and <out>/summary.json.
+    Returns (summary, [predict per fold]).
     """
     dc = cfg["data"]
-    seeds = list(seeds or dc.get("seeds") or [dc["seed"]])
     out = Path(out)
-    runs, fitted = [], []
-    for i, seed in enumerate(seeds):
-        train, val, test = load_splits(dc["path"], dc["test_size"], dc["val_size"], seed)
+    runs, fitted, preds = [], [], []
+    for fold in cv_folds(cfg):
+        train, val, test = fold_splits(cfg, fold)
         predict = fit(train, val, cfg)
         price = lambda df: np.exp(np.clip(predict(df), *LOG_CLIP))
         metrics = {s: evaluate(df, price(df), dc["target"]) for s, df in (("train", train), ("val", val), ("test", test))}
-        preds = test[["property_type", "district", dc["target"]]].rename(columns={dc["target"]: "actual"})
-        preds["predicted"] = price(test)
-        for folder in [out / f"seed_{seed}"] + ([out] if i == 0 else []):
-            folder.mkdir(parents=True, exist_ok=True)
-            json.dump(metrics, open(folder / "metrics.json", "w"), indent=2)
-            preds.to_csv(folder / "test_predictions.csv", index=False)
+        p = test_predictions(test, price(test), dc["target"], fold)
+        folder = out / f"fold_{fold}"
+        folder.mkdir(parents=True, exist_ok=True)
+        json.dump(metrics, open(folder / "metrics.json", "w"), indent=2)
+        p.to_csv(folder / "test_predictions.csv", index=False)
+        if fold == 0:
+            json.dump(metrics, open(out / "metrics.json", "w"), indent=2)
         runs.append(metrics)
         fitted.append(predict)
+        preds.append(p)
         if verbose:
             o = metrics["test"]["overall"]
-            print(f"[seed {seed}] test MdAPE {o['median_ape']:.1f}%  RMSE log {o['rmse_log']:.3f}  R2 {o['r2']:.3f}")
-    summary = summarize(seeds, runs)
-    json.dump(summary, open(out / "summary.json", "w"), indent=2)
+            print(f"[fold {fold}] test MdAPE {o['median_ape']:.1f}%  RMSE log {o['rmse_log']:.3f}  R2 {o['r2']:.3f}")
+    summary = save_cv(out, cv_id(cfg), runs, preds, dc["target"])
+    if verbose:
+        o = summary["oof"]["overall"]
+        print(f"[all rows, out-of-fold] MdAPE {o['median_ape']:.1f}%  RMSE log {o['rmse_log']:.3f}  R2 {o['r2']:.3f}")
     return summary, fitted
 
 
-def compare_table(seeds, models_dir=LAB / "models"):
-    """Test mean +- std of every run under models/ trained on these seeds, best MdAPE first."""
+def compare_table(cfg, models_dir=LAB / "models"):
+    """Out-of-fold scores (all rows) and per-fold test std of every run under models/ made with the same
+    CV folds as `cfg`, best MdAPE first."""
     rows = {}
     for f in sorted(Path(models_dir).rglob("summary.json")):
         s = json.load(open(f))
-        if s["seeds"] != list(seeds):
-            continue  # other seeds = other test rows, not comparable
-        o = s["test"]["overall"]
-        pm = lambda k, fmt: f"{o[k]['mean']:{fmt}} ± {o[k]['std']:{fmt}}"
+        if s.get("cv") != cv_id(cfg) or "oof" not in s:
+            continue  # other folds = other test rows, not comparable
+        o, t = s["oof"]["overall"], s["test"]["overall"]
+        pm = lambda k, fmt: f"{o[k]:{fmt}} ± {t[k]['std']:{fmt}}"
         rows[f.parent.relative_to(models_dir).as_posix()] = {
             "MdAPE %": pm("median_ape", ".1f"), "RMSE log": pm("rmse_log", ".3f"), "R²": pm("r2", ".3f"),
-            "MAE $": pm("mae", ",.0f"), "_k": o["median_ape"]["mean"]}
+            "MAE $": pm("mae", ",.0f"), "_k": o["median_ape"]}
     return pd.DataFrame(rows).T.sort_values("_k").drop(columns="_k")

@@ -22,4 +22,7 @@ One note per commit, oldest first. File name = `order_topic.md`; date and commit
 | 2026-11-26 | `a00d1ff` | [Move compare_models to evaluate/](16_move-compare.md) |
 | 2026-11-26 | `069faaf` | [Compare only same-data runs, champion sections](17_same-data-compare.md) |
 | 2026-11-26 | `9282b30` | [Data, feature analysis and ablation notebooks](18_feature-analysis.md) |
-| 2026-11-27 | uncommitted | [Filtered data, gradient boosting champion](19_gradient-boosting.md) |
+| 2026-11-27 | `76cd29f` | [Filtered dataset, NN and baselines retrained](19_filtered-data.md) |
+| 2026-11-27 | `63004db` | [Gradient boosting ensemble](20_gradient-boosting.md) |
+| 2026-11-27 | `14fccbb` | [Compare on filtered data, GB champion](21_compare-champion.md) |
+| 2026-11-27 | `d32dcf8` | [Process doc and work log](22_process-worklog.md) |

@@ -1,23 +1,23 @@
 """Train the price MLP.
 
 Usage (from laboratory/):
-    python -m engines.neural_network.train                      # seeds from config (data.seeds)
-    python -m engines.neural_network.train --seeds 42           # single quick run
-    python -m engines.neural_network.train --seeds 42 7 13      # repeated hold-out
-    python -m engines.neural_network.train --name more_dropout  # save to <output_dir>/more_dropout/
+    python -m engines.neural_network.train                      # all CV folds (data.folds)
+    python -m engines.neural_network.train --folds 0            # single quick run on fold 0
+    python -m engines.neural_network.train --name more_dropout  # save to <output_dir>/<name>/
 
-Each seed gives a different train/val/test split *and* a different weight init, so
-one run's score is noisy (test R2 swings ~0.15 between splits). With several seeds the
-script reports mean +- std, which is what model comparisons should use.
+Stratified k-fold CV (engines/common.py): each fold is the test set once and the model trains on the
+rest, so every row gets one out-of-fold prediction. The script reports mean +- std over folds and the
+pooled out-of-fold score, which is what model comparisons should use.
 
 Writes to <output_dir>/ (default models/neural_network/), or <output_dir>/<name>/ with --name
 so experiments don't overwrite each other:
-    model.pt              model from the first seed (what inference loads)
-    metrics.json          metrics of the first seed
-    history.csv           loss per epoch of the first seed
-    test_predictions.csv  test rows of the first seed: actual vs predicted price
-    seed_<s>/             the four files above per seed (only with >1 seed)
-    summary.json          mean / std / per-seed values of each metric (only with >1 seed)
+    model.pt              model from the first fold run
+    metrics.json          metrics of the first fold run
+    history.csv           loss per epoch of the first fold run
+    test_predictions.csv  test rows of the first fold run: actual vs predicted price
+    fold_<k>/             the four files above per fold (only with >1 fold)
+    oof_predictions.csv   every fold's test rows together (only with all folds)
+    summary.json          mean / std / per-fold values + pooled out-of-fold metrics (only with all folds)
 
 evaluate/compare_models.ipynb reads these folders and plots runs side by side.
 """
@@ -36,7 +36,7 @@ from torch import nn
 from torch.utils.data import DataLoader, TensorDataset
 from tqdm import tqdm
 
-from engines.common import LAB, evaluate as score, load_splits, summarize
+from engines.common import LAB, cv_folds, cv_id, evaluate as score, fold_splits, save_cv, test_predictions
 from engines.neural_network.networks import PriceMLP
 from engines.neural_network.preprocessing import Preprocessor
 
@@ -56,13 +56,14 @@ def evaluate(model, pre, df, cat, num, target):
     return score(df, pre.inverse_target(predict_log(model, cat, num)), target)
 
 
-def train_one(cfg, seed):
-    """Train on the split given by `seed`. Returns (checkpoint dict, metrics, history, test predictions)."""
+def train_one(cfg, fold):
+    """Train on CV fold `fold`. Returns (checkpoint dict, metrics, history, test predictions)."""
     dc, fc, mc, tc = cfg["data"], cfg["features"], cfg["model"], cfg["train"]
+    seed = dc["seed"] + fold
     torch.manual_seed(seed)
     np.random.seed(seed)
 
-    train_df, val_df, test_df = load_splits(dc["path"], dc["test_size"], dc["val_size"], seed)
+    train_df, val_df, test_df = fold_splits(cfg, fold)
     pre = Preprocessor(fc["categorical"], fc["numeric"], fc["binary"], fc.get("log", []),
                        fc["min_count"], fc["max_embedding_dim"]).fit(train_df)
     tr, va, te = (tensors(pre, df, dc["target"]) for df in (train_df, val_df, test_df))
@@ -72,7 +73,7 @@ def train_one(cfg, seed):
                   "hidden": mc["hidden"], "dropout": mc["dropout"],
                   "embedding_dropout": mc["embedding_dropout"], "activation": mc["activation"]}
     model = PriceMLP(**model_args, target_mean=float(tr[2].mean()))
-    tqdm.write(f"[seed {seed}] rows train {len(train_df)}  val {len(val_df)}  test {len(test_df)}  "
+    tqdm.write(f"[fold {fold}] rows train {len(train_df)}  val {len(val_df)}  test {len(test_df)}  "
                f"params {sum(p.numel() for p in model.parameters()):,}")
 
     loss_fn = nn.HuberLoss(delta=tc["huber_delta"]) if tc["loss"] == "huber" else nn.MSELoss()
@@ -83,7 +84,7 @@ def train_one(cfg, seed):
 
     best, best_val, best_epoch, wait, history = None, float("inf"), 0, 0, []
     t0 = time.time()
-    bar = tqdm(range(1, tc["epochs"] + 1), desc=f"seed {seed}", unit="ep", dynamic_ncols=True)
+    bar = tqdm(range(1, tc["epochs"] + 1), desc=f"fold {fold}", unit="ep", dynamic_ncols=True)
     for epoch in bar:
         model.train()
         total = 0.0
@@ -111,16 +112,15 @@ def train_one(cfg, seed):
         if wait >= tc["patience"]:
             break
     bar.close()
-    tqdm.write(f"[seed {seed}] stopped at epoch {epoch}, best val {best_val:.4f} at epoch {best_epoch} "
+    tqdm.write(f"[fold {fold}] stopped at epoch {epoch}, best val {best_val:.4f} at epoch {best_epoch} "
                f"({time.time() - t0:.0f}s)")
 
     model.load_state_dict(best)
     metrics = {name: evaluate(model, pre, df, t[0], t[1], dc["target"])
                for name, df, t in (("train", train_df, tr), ("val", val_df, va), ("test", test_df, te))}
-    ckpt = {"state_dict": best, "preprocessor": pre.state_dict(), "config": cfg | {"seed": seed},
+    ckpt = {"state_dict": best, "preprocessor": pre.state_dict(), "config": cfg | {"fold": fold},
             "model_args": model_args}
-    preds = test_df[["property_type", "district", dc["target"]]].rename(columns={dc["target"]: "actual"})
-    preds["predicted"] = pre.inverse_target(predict_log(model, te[0], te[1]))
+    preds = test_predictions(test_df, pre.inverse_target(predict_log(model, te[0], te[1])), dc["target"], fold)
     return ckpt, metrics, history, preds
 
 
@@ -145,8 +145,10 @@ def print_run(metrics):
 
 
 def print_summary(summary):
-    n = len(summary["seeds"])
-    print(f"\n=== mean +- std over {n} seeds {summary['seeds']} ===")
+    o = summary["oof"]["overall"]
+    print(f"\n=== all rows, out-of-fold: MdAPE {o['median_ape']:.1f}%  RMSE log {o['rmse_log']:.3f}  "
+          f"R2 {o['r2']:.3f}  MAE ${o['mae']:,.0f} ===")
+    print(f"=== mean +- std over {summary['cv']['folds']} folds ===")
     print(f"{'split':<6}{'RMSE $':>20}{'MAE $':>20}{'R2':>15}{'MdAPE %':>14}{'RMSE log':>16}")
     for split in ("train", "val", "test"):
         o = summary[split]["overall"]
@@ -164,32 +166,32 @@ def print_summary(summary):
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", default=str(LAB / "configs" / "neural_network_config.yml"))
-    ap.add_argument("--seeds", type=int, nargs="+", help="override data.seeds from the config")
+    ap.add_argument("--folds", type=int, nargs="+", help="only run these folds (default: all)")
     ap.add_argument("--name", help="experiment name: save to <output_dir>/<name>/ instead of <output_dir>/")
     args = ap.parse_args()
     cfg = yaml.safe_load(open(args.config, encoding="utf-8"))
-    seeds = args.seeds or cfg["data"].get("seeds") or [cfg["data"]["seed"]]
+    folds = args.folds or cv_folds(cfg)
 
     out = LAB / cfg["output_dir"]
     if args.name:
         out = out / args.name
-    runs = []
-    for i, seed in enumerate(seeds):
-        ckpt, metrics, history, preds = train_one(cfg, seed)
+    runs, all_preds = [], []
+    for i, fold in enumerate(folds):
+        ckpt, metrics, history, preds = train_one(cfg, fold)
         runs.append(metrics)
-        if len(seeds) > 1:
-            save_run(out / f"seed_{seed}", ckpt, metrics, history, preds)
-        if i == 0:  # first seed's model is the one inference loads
+        all_preds.append(preds)
+        if len(folds) > 1:
+            save_run(out / f"fold_{fold}", ckpt, metrics, history, preds)
+        if i == 0:
             save_run(out, ckpt, metrics, history, preds)
-        if len(seeds) == 1:
+        if len(folds) == 1:
             print_run(metrics)
 
-    if len(seeds) > 1:
-        summary = summarize(seeds, runs)
-        json.dump(summary, open(out / "summary.json", "w"), indent=2)
-        print_summary(summary)
-    else:
-        (out / "summary.json").unlink(missing_ok=True)  # don't leave a stale multi-seed summary
+    if sorted(folds) == cv_folds(cfg) and len(folds) > 1:
+        print_summary(save_cv(out, cv_id(cfg), runs, all_preds, cfg["data"]["target"]))
+    else:  # partial CV: don't leave a stale summary
+        (out / "summary.json").unlink(missing_ok=True)
+        (out / "oof_predictions.csv").unlink(missing_ok=True)
     print(f"\nsaved -> {out}")
 
 

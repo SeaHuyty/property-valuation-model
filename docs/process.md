@@ -18,7 +18,7 @@
    - Sanity rules (dropped): area below a per-type minimum (Condo/Flat 25 m², House/Shophouse/Link House 30 m², Villa/Twin Villa 50 m²), under 10 m² per bedroom, over 12 bedrooms, bathrooms > bedrooms + 2. NN MdAPE −0.7 pts, better on 5/5 seeds.
    - Price/m² outliers: robust z-score (MAD) within each type, cut at 3.5. A tighter cut (2.5) looked better but gave no gain once the test rows were held fixed, so it was rejected.
    - Rejected: extra features parsed from the raw listing text (no gain).
-   - Rule for every change: compare on the same test rows, paired per seed; keep only if better on most seeds.
+   - Rule for every change: compare on the same test rows, paired per split; keep only if better on most splits.
  - Imputation: area 19%, bedrooms 22%, bathrooms 37% missing. Imputed by type, with `*_missing` flags kept (they carry signal).
  - Features: area dominates (~60% of log-price variance), then location (commune, district, type). Amenity flags weak.
  - Ablation: correlation misled. Dropping "redundant-looking" features made the model worse. Keep the full feature set; row cleaning matters more than feature selection.
@@ -26,38 +26,43 @@
 4. Train on neural network
  - MLP (PyTorch): embeddings for categoricals (type, district, commune, borey, title deed) + dense numeric branch → 256-128-64 layers, BatchNorm, dropout 0.25.
  - Target = log price (prices span $15k–$15M). Huber loss, AdamW, early stopping on validation.
- - Split 70 / 10 / 20 (train/val/test), stratified by type. Repeated over 5 seeds, reported as mean ± std.
- - Result on data_filtered: test MdAPE 23.0%, RMSE(log) 0.426, R² 0.765, MAE $111.7k (`models/neural_network/filtered`).
+ - Evaluation: stratified 5-fold cross-validation by type (`engines/common.py`). Each fold is the test set once; the model trains on the other 4 folds, with 10% of them held out as validation for early stopping. Every listing is scored exactly once by a model that never saw it.
+ - Reported: score over all 10,299 out-of-fold predictions ± std over the 5 folds. (Before: 5 random 70/10/20 splits by seed, which overlapped and left some rows never tested.)
+ - Result on data_filtered: MdAPE 23.0%, RMSE(log) 0.425, R² 0.783, MAE $112.5k (`models/neural_network/filtered`).
 
 5. Train on other models (baselines)
- - Same data, same 5 splits, same metrics as the NN.
- - Median price-per-m² by location/type (no learning): MdAPE 28.0%.
- - Linear regression: 26.6%; with type × numeric interactions: 26.1%.
- - Ridge regression: 26.7%; with interactions: 26.1%.
+ - Same data, same 5 folds, same metrics as the NN.
+ - Median price-per-m² by location/type (no learning): MdAPE 27.8%.
+ - Linear regression: 26.8%.
+ - Ridge regression: 26.5%.
+ - Dropped variants (gained under 1 pt, not worth the extra runs): type × numeric interaction columns for linear/ridge (26.2%), other group-size cut-offs for the median baseline (27.7–28.2%).
 
 6. Train gradient boosting (`engines/gradient_boosting/gradient_boosting.ipynb`)
  - sklearn `HistGradientBoostingRegressor` on log price, same features; categoricals split natively (codes for values seen ≥ 3 times in train, max 250 per column).
  - Noise reduction: one model depends on its random seed, so the run averages 10 models (in log space): 5 × absolute-error loss (fits the median, robust to odd listings) + 5 × squared-error loss with bigger trees (127 leaves). `max_features=0.5` makes the copies differ. All early-stop on validation; settings picked on validation MdAPE.
- - Each part tested on the 5 seeds (test MdAPE): single model 21.9% → tuned 21.4% → averaged abs + sq 21.0%.
+ - Each part tested on the old 5 seed splits (test MdAPE): single model 21.9% → tuned 21.4% → averaged abs + sq 21.0%.
  - Rejected: location price/m² (target-encoded) features (worse, 22.3%); blending in the NN (no MdAPE gain).
- - Result: test MdAPE 21.1%, RMSE(log) 0.415, R² 0.783, MAE $106.2k. Beats the NN on 5/5 seeds.
+ - Result (5-fold): MdAPE 21.0%, RMSE(log) 0.414, R² 0.762, MAE $107.4k. Beats the NN on MdAPE, RMSE(log) and MAE in 5/5 folds.
 
 7. Evaluate the model to pick the champion model
- - `evaluate/compare_models.ipynb`: compares runs on identical test rows only (paired per seed), plus error by type, by price decile, by district, and bias.
+ - `evaluate/compare_models.ipynb`: compares runs on identical test rows only (paired per fold), plus error by type, by price decile, by district, and bias.
  - Metrics: MdAPE (typical % error), RMSE on log price, R², MAE.
- - Champion: gradient boosting ensemble. Beats the NN by 1.9 pts MdAPE and every baseline by 5+ pts.
+ - Champion: gradient boosting ensemble. Beats the NN by 1.9 ± 0.8 pts MdAPE (paired per fold) and every baseline by 5+ pts.
+ - The NN has a slightly higher R² (0.783 vs 0.762). R² is in dollars, so a few very expensive listings dominate it; GB still wins on R² in 4 of 5 folds and loses on one. MdAPE and RMSE(log) measure the typical % miss, which is what a valuation needs.
+
+   5-fold CV: score over all out-of-fold predictions (± std over folds)
 
    | Model | MdAPE | RMSE (log) | R² | MAE |
    |---|---|---|---|---|
-   | Gradient boosting ensemble | 21.1% | 0.415 | 0.783 | $106k |
-   | Neural network | 23.0% | 0.426 | 0.765 | $112k |
-   | Ridge + interactions | 26.1% | 0.465 | 0.725 | $124k |
-   | Linear + interactions | 26.1% | 0.466 | 0.727 | $123k |
-   | Median price/m² | 28.0% | 0.520 | 0.675 | $135k |
+   | Gradient boosting ensemble | 21.0% ± 1.0 | 0.414 ± 0.010 | 0.762 | $107k |
+   | Neural network | 23.0% ± 0.6 | 0.425 ± 0.014 | 0.783 | $113k |
+   | Ridge regression | 26.5% ± 0.7 | 0.474 ± 0.011 | 0.710 | $131k |
+   | Linear regression | 26.8% ± 0.8 | 0.476 ± 0.011 | 0.708 | $131k |
+   | Median price/m² | 27.8% ± 0.5 | 0.523 ± 0.013 | 0.688 | $136k |
 
- - Targets (none met yet): MdAPE ≤ 20% (21.1%), within ±20% ≥ 50% (48.0%), off by ×1.5+ ≤ 10% (25.0%).
- - 80% of actual prices fall within ×0.63–×1.61 of the estimate.
+ - Targets (none met yet): MdAPE ≤ 20% (21.0%), within ±20% ≥ 50% (48.0%), off by ×1.5+ ≤ 10% (25.1%).
+ - 80% of actual prices fall within ×0.64–×1.61 of the estimate (all 10,299 out-of-fold predictions).
  - Noise floor: identical listings differ by 13.5% MdAPE, so no model can get much lower. Champion is 1.6× that floor. The ×1.5+ target looks out of reach with these features.
- - By type: Twin Villa 12%, Link House 17% (best); House 34%, Flat 26%, Shophouse 26% (worst). The House listings don't carry enough detail to price them well.
- - Weak districts: Ta Khmau 36%, 7 Makara 33%, Siem Reap 31%, Daun Penh 29%; few rows outside Phnom Penh.
+ - By type: Twin Villa 11%, Link House 17% (best); House 34%, Shophouse 26%, Flat 26% (worst). The House listings don't carry enough detail to price them well.
+ - Weak districts: Siem Reap 33%, Ta Khmau 33%, Akreiy Ksatr 30%, 7 Makara 28%; few rows outside Phnom Penh.
  - Next: the app's inference still loads the NN, so the gradient boosting model has to be wired in.

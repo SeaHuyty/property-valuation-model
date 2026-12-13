@@ -1,8 +1,4 @@
-"""The price model behind the API.
-
-This is the only file that knows which model is used. To switch to gradient boosting,
-keep `predict_price` and `price_range` and change what is loaded inside them.
-"""
+"""The price model behind the API."""
 import sys
 from functools import lru_cache
 
@@ -25,8 +21,8 @@ def predictor() -> PricePredictor:
 
 @lru_cache
 def _error_band() -> tuple[float, float]:
-    """10th and 90th percentile of actual / predicted on the model's own test rows."""
-    test = pd.read_csv(MODEL_DIR / "test_predictions.csv")
+    """10th and 90th percentile of actual / predicted over all rows, each predicted out-of-fold."""
+    test = pd.read_csv(MODEL_DIR / "oof_predictions.csv")
     low, high = (test["actual"] / test["predicted"]).quantile([0.1, 0.9])
     return float(low), float(high)
 

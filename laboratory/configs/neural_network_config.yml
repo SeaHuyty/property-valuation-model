@@ -1,17 +1,14 @@
 data:
   path: data/clean/data_filtered.csv
   target: price_usd
-  test_size: 0.2        
-  val_size: 0.1         
-  seed: 42             
-  # repeated hold-out: one full run per seed (new split + new init), reported as mean +- std.
-  seeds: [42, 7, 13, 21, 99]
+  folds: 5
+  val_size: 0.1         # share of each training part held out for early stopping / tuning
+  seed: 42              # fold assignment; weight init uses seed + fold
 
 features:
   categorical: [property_type, province, district, commune, borey_name, title_deed]
   numeric: [area_m2, land_width_m, land_length_m, floor_level, bedrooms, bathrooms]
   log: [area_m2, land_width_m, land_length_m]
-  # 0/1 flags, passed through unscaled
   binary: [in_borey, has_gym, has_lift, has_parking, has_pool, has_sauna, on_main_road,
            area_m2_missing, bedrooms_missing, bathrooms_missing, floor_level_missing, land_dims_missing]
   # categories seen fewer times than this in training map to id 0 ("other", shared with unseen values)
