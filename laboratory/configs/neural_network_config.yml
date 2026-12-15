@@ -6,7 +6,7 @@ data:
   seed: 42              # fold assignment; weight init uses seed + fold
 
 features:
-  categorical: [property_type, province, district, commune, borey_name, title_deed]
+  categorical: [property_type, district, commune, borey_name, title_deed]
   numeric: [area_m2, land_width_m, land_length_m, floor_level, bedrooms, bathrooms]
   log: [area_m2, land_width_m, land_length_m]
   binary: [in_borey, has_gym, has_lift, has_parking, has_pool, has_sauna, on_main_road,
