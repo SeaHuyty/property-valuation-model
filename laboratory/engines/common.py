@@ -50,8 +50,8 @@ def fold_splits(cfg, fold):
 def impute(train, *others, cols, by):
     """Fill NaN with the training split's median for the row's `by` group (0 when the group never has
     the value, e.g. land area for condos) and add a <col>_missing flag. Medians come from train only,
-    so val / test rows never leak into them. For data files that keep NaN (data/v2/data_v2.csv);
-    the older data files were imputed before splitting."""
+    so val / test rows never leak into them. For data files that keep NaN (set `impute` in the
+    config's data block); the current data files were imputed before splitting."""
     med = train.groupby(by)[cols].median()
     out = []
     for df in (train, *others):
@@ -136,7 +136,7 @@ LOG_CLIP = (np.log(1_000), np.log(100_000_000))       # keeps a wild extrapolati
 
 
 def load_config(path=None) -> dict:
-    """The given config, else $LAB_CONFIG (e.g. configs/v2_config.yml, relative to laboratory/), else CONFIG."""
+    """The given config, else $LAB_CONFIG (e.g. configs/my_config.yml, relative to laboratory/), else CONFIG."""
     path = Path(path or os.environ.get("LAB_CONFIG") or CONFIG)
     return yaml.safe_load(open(path if path.is_absolute() else LAB / path, encoding="utf-8"))
 

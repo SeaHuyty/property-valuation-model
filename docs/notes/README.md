@@ -26,3 +26,7 @@ One note per commit, oldest first. File name = `order_topic.md`; date and commit
 | 2026-11-27 | `63004db` | [Gradient boosting ensemble](20_gradient-boosting.md) |
 | 2026-11-27 | `14fccbb` | [Compare on filtered data, GB champion](21_compare-champion.md) |
 | 2026-11-27 | `d32dcf8` | [Process doc and work log](22_process-worklog.md) |
+| 2026-12-12 | `222358f` | [Mock UI and backend API](23_mock-ui-api.md) |
+| 2026-12-13 | `9f0f639` | [Switch from 5 seeds to 5-fold CV](24_five-fold-cv.md) |
+| 2026-12-14 | `4c46cb9` | [Config switching and per-fold imputation](25_v2-config.md) |
+| 2026-12-14 | `b27c875` | [v2 Phnom Penh dataset and retrained models](26_v2-data-models.md) |

@@ -66,3 +66,12 @@
  - By type: Twin Villa 11%, Link House 17% (best); House 34%, Shophouse 26%, Flat 26% (worst). The House listings don't carry enough detail to price them well.
  - Weak districts: Siem Reap 33%, Ta Khmau 33%, Akreiy Ksatr 30%, 7 Makara 28%; few rows outside Phnom Penh.
  - Next: the app's inference still loads the NN, so the gradient boosting model has to be wired in.
+
+8. v2 data (Phnom Penh only)
+ - `data/v2/eda.ipynb`: fresh cleaning pass restricted to Phnom Penh → `data/v2/data_v2.csv` (11,586 rows). Separate floor and land areas, storeys, unit floor, in_borey.
+ - Missing values imputed per fold (train-fold median by type + `_missing` flags) via `configs/v2_config.yml`; all engines retrained into `models/v2/`.
+ - Out-of-fold MdAPE v1 → v2: GB 21.0 → 20.7% (fold std 1.0 → 0.5), NN 23.0 → 22.5%, median 27.8 → 28.6%, linear/ridge ~26.7 → ~31%. House and Shophouse improve most.
+ - R² falls (GB 0.76 → 0.56) because PP-only prices vary less; compare on MdAPE. Rows differ between v1 and v2, so this is a dataset comparison, not paired.
+ - Noise floor on v2: near-duplicate listings disagree by 17.1% MdAPE.
+ - Server still serves the v1 NN; v2 inference needs the same imputation before it can be served.
+ - Dropped: on the same Phnom Penh rows v1 GB scores 20.2% vs v2 20.7% (a tie), so v2 adds nothing. v2 data, EDA, models and config were removed; v1 stays the dataset.
