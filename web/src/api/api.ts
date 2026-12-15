@@ -49,6 +49,15 @@ export interface Comparable {
   bathrooms: number | null
   price_usd: number
   price_per_m2: number
+  url?: string | null // the listing on the site it came from
+  image_url?: string | null
+  image_urls?: string[]
+}
+
+export interface Factor {
+  name: string
+  value: string
+  effect_usd: number // compared with a typical listing of the same type
 }
 
 export interface Prediction {
@@ -59,6 +68,9 @@ export interface Prediction {
   price_per_m2: number
   area_type: 'floor' | 'land'
   warnings: string[]
+  baseline_usd: number
+  baseline_label: string
+  factors: Factor[]
   comparables: Comparable[]
 }
 

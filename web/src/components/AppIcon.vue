@@ -14,7 +14,9 @@ const paths: Record<string, string> = {
   map: 'M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14',
   grid: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
   panel: 'M4 5h16v14H4zM9 5v14',
-  alert: 'M12 4l9 16H3zM12 10v4M12 17.5v.01',
+  chevron: 'M6 9l6 6 6-6',
+  close: 'M6 6l12 12M18 6L6 18',
+  alert:'M12 4l9 16H3zM12 10v4M12 17.5v.01',
 }
 
 defineProps<{ name: string }>()

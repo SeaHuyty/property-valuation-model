@@ -31,8 +31,15 @@ def test_predict(client, payload, area_type):
     body = response.json()
     assert body["price_low_usd"] < body["price_usd"] < body["price_high_usd"]
     assert body["area_type"] == area_type
-    assert len(body["comparables"]) == 5
+    assert 0 < len(body["comparables"]) <= 40
     assert all(c["property_type"] == payload["property_type"] for c in body["comparables"])
+
+
+def test_factors_add_up_to_the_estimate(client):
+    body = client.post("/api/predict", json=VILLA).json()
+    total = body["baseline_usd"] + sum(f["effect_usd"] for f in body["factors"])
+    assert abs(total - body["price_usd"]) < 10  # rounding only
+    assert {f["name"] for f in body["factors"]} >= {"Location", "Size"}
 
 
 def test_district_stats(client):
@@ -68,3 +75,24 @@ def test_comparables(client):
                           params={"property_type": "Flat", "district": "Mean Chey", "area_m2": 80, "limit": 3})
     assert response.status_code == 200
     assert len(response.json()) == 3
+
+
+def test_comparables_with_photos_only(client, monkeypatch):
+    import pandas as pd
+
+    from app.services import service
+
+    gallery = pd.DataFrame([
+        {"property_type": "Flat", "province": "Phnom Penh", "district": "Mean Chey", "commune": "Unknown",
+         "borey_name": "No Borey", "area_m2": 80.0, "area_m2_missing": 0, "bedrooms": 0, "bedrooms_missing": 1,
+         "bathrooms": 2, "bathrooms_missing": 0, "price_usd": 100000.0, "url": "https://example.test/a",
+         "image_url": "https://example.test/a.jpg", "image_urls": "https://example.test/a.jpg | https://example.test/b.jpg"},
+    ])
+    monkeypatch.setattr(service, "comparable_listings", lambda: gallery)
+    body = client.get("/api/comparables", params={"property_type": "Flat", "district": "Mean Chey", "area_m2": 80,
+                                                   "bedrooms": 3}).json()
+    assert all(c["district"] == "Mean Chey" for c in body)  # only the chosen district
+    assert body[0]["image_url"] == "https://example.test/a.jpg"  # listings with a photo come first
+    assert all(c["image_url"] is None for c in body[1:])  # the rest have no photo
+    assert body[0]["bedrooms"] is None and body[0]["bathrooms"] == 2
+    assert body[0]["image_url"] == "https://example.test/a.jpg" and len(body[0]["image_urls"]) == 2

@@ -43,6 +43,16 @@ class Comparable(BaseModel):
     bathrooms: int | None
     price_usd: float
     price_per_m2: float
+    # Where the listing came from. Empty until the photo file has been built.
+    url: str | None = None
+    image_url: str | None = None
+    image_urls: list[str] = []
+
+
+class Factor(BaseModel):
+    name: str
+    value: str = Field(description="What the user entered for this factor")
+    effect_usd: float = Field(description="How much it moves the price compared with a typical listing")
 
 
 class Prediction(BaseModel):
@@ -52,6 +62,9 @@ class Prediction(BaseModel):
     range_coverage: float = Field(description="Share of test listings whose price fell inside such a range")
     price_per_m2: float
     area_type: Literal["floor", "land"]
+    baseline_usd: float = Field(description="Price of a typical listing of the same type")
+    baseline_label: str
+    factors: list[Factor] = Field(description="Biggest effect first; they add up to price_usd - baseline_usd")
     warnings: list[str]
     comparables: list[Comparable]
 

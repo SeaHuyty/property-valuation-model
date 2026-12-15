@@ -4,7 +4,6 @@ import { computed } from 'vue'
 import type { Options } from '@/api/api'
 import { form } from '@/form'
 import { usd } from '@/format'
-import PropertyArt from './PropertyArt.vue'
 
 const props = defineProps<{ options: Options }>()
 
@@ -29,7 +28,9 @@ const stats = computed(() =>
           :aria-pressed="form.district === s.district"
           @click="form.district = s.district"
         >
-          <PropertyArt :type="form.property_type" class="h-20 w-full" />
+          <span class="flex h-20 w-full items-center justify-center bg-neutral-100 px-2 text-center text-base font-bold text-neutral-500">
+            No photo available
+          </span>
           <span class="block p-3">
             <span class="block text-base font-bold">{{ usd(s.median_price_per_m2) }}</span>
             <span class="block text-sm">{{ s.district }}</span>

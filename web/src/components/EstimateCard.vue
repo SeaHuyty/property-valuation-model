@@ -3,12 +3,34 @@ import { computed, ref } from 'vue'
 import type { Prediction } from '@/api/api'
 import { usd } from '@/format'
 import { checkPrice } from '@/priceCheck'
+import { form } from '@/form'
 import AppIcon from './AppIcon.vue'
+import EstimateFactors from './EstimateFactors.vue'
 
 const props = defineProps<{ result: Prediction }>()
 
+defineEmits<{ close: [] }>()
+
 const asking = ref<number | ''>('')
 const verdict = computed(() => (typeof asking.value === 'number' ? checkPrice(asking.value, props.result) : undefined))
+
+const median = (values: number[]) => {
+  const sorted = [...values].sort((a, b) => a - b)
+  const mid = sorted.length >> 1
+  return sorted.length % 2 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2
+}
+// what similar listings in the same district are asking, to set beside the model's estimate
+const market = computed(() => {
+  const listings = props.result.comparables
+  if (!listings.length) return undefined
+  const price = median(listings.map((c) => c.price_usd))
+  return {
+    count: listings.length,
+    price,
+    perM2: median(listings.map((c) => c.price_per_m2)),
+    difference: props.result.price_usd / price - 1,
+  }
+})
 
 // where a price sits between the low and high ends of the range, kept on the bar
 function position(price: number) {
@@ -18,7 +40,16 @@ function position(price: number) {
 </script>
 
 <template>
-  <section>
+  <section class="relative">
+    <button
+      type="button"
+      class="absolute top-0 right-0 grid size-7 place-items-center rounded text-neutral-500 hover:bg-neutral-100 hover:text-black"
+      title="Close estimate"
+      aria-label="Close estimate"
+      @click="$emit('close')"
+    >
+      <AppIcon name="close" />
+    </button>
     <p class="text-xs font-medium text-neutral-500">Estimated asking price</p>
     <p class="text-3xl font-bold tracking-tight">{{ usd(result.price_usd) }}</p>
     <p class="text-xs text-neutral-500">{{ usd(result.price_per_m2) }} per m² of {{ result.area_type }} area</p>
@@ -26,6 +57,18 @@ function position(price: number) {
     <ul v-if="result.warnings.length" class="mt-3 space-y-1 rounded border border-neutral-300 p-3 text-xs">
       <li v-for="warning in result.warnings" :key="warning" class="flex gap-2"><AppIcon name="alert" />{{ warning }}</li>
     </ul>
+
+    <div v-if="market" class="mt-3 rounded border border-neutral-200 p-3 text-xs">
+      <p class="font-semibold">Similar listings in {{ form.district }}</p>
+      <p class="mt-1 text-neutral-600">
+        Median asking price <span class="font-semibold text-black">{{ usd(market.price) }}</span>
+        · <span class="font-semibold text-black">{{ usd(market.perM2) }}</span> per m²
+      </p>
+      <p class="mt-1 text-neutral-500">
+        The model's estimate is {{ Math.round(Math.abs(market.difference) * 100) }}%
+        {{ market.difference < 0 ? 'below' : 'above' }} the median of {{ market.count }} listings.
+      </p>
+    </div>
 
     <div class="mt-4">
       <div class="relative h-1 bg-neutral-200">
@@ -50,6 +93,8 @@ function position(price: number) {
         this.
       </p>
     </div>
+
+    <EstimateFactors :result="result" />
 
     <label class="mt-4 block">
       <span class="label">Check a seller's price (USD)</span>
