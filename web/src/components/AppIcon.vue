@@ -1,5 +1,4 @@
 <script setup lang="ts">
-// Small line icons, drawn here so the app needs no icon library.
 const paths: Record<string, string> = {
   Condo: 'M5 21V4h10v17M15 9h4v12M3 21h18M8 8h1M11 8h1M8 12h1M11 12h1M8 16h1M11 16h1',
   Flat: 'M4 21V6h16v15M2 21h20M8 10h2M14 10h2M8 15h2M14 15h2',

@@ -10,9 +10,8 @@ const props = defineProps<{ result: Prediction }>()
 const PAGE_SIZE = 6
 const page = ref(1)
 const pages = computed(() => Math.max(1, Math.ceil(props.result.comparables.length / PAGE_SIZE)))
-watch(() => props.result, () => (page.value = 1)) // a new estimate starts on the first page
+watch(() => props.result, () => (page.value = 1))
 const first = computed(() => (page.value - 1) * PAGE_SIZE)
-// listings with a photo first; within each group by price, in the order chosen
 const ascending = ref(true)
 const sorted = computed(() =>
   [...props.result.comparables].sort(
@@ -27,7 +26,6 @@ function toggleOrder() {
 }
 const photoOpen = ref(true) // the "looks like your photo" section can be folded away
 const hasPhotos = () => props.result.comparables.some((c) => c.image_url)
-// photos live on the seller's site and may be gone: show a "No image available" note for those
 const broken = ref(new Set<string>())
 const photo = (c: Comparable) => (c.image_url && !broken.value.has(c.image_url) ? c.image_url : null)
 

@@ -1,5 +1,4 @@
 <script setup lang="ts">
-// Our own drawings, one per property type. The listing data has no photos.
 import { computed } from 'vue'
 
 const props = defineProps<{ type: string }>()
@@ -36,7 +35,6 @@ const buildings: Record<string, Block[]> = {
 
 const blocks = computed(() => buildings[props.type] ?? buildings.House!)
 
-// windows spread evenly over the wall, leaving the bottom for the door
 function windows(b: Block) {
   const cellW = b.w / b.cols
   const cellH = (b.h - 16) / b.rows
@@ -51,7 +49,6 @@ function windows(b: Block) {
 
 <template>
   <svg class="grayscale" viewBox="0 0 160 112" preserveAspectRatio="xMidYMax meet" role="img" :aria-label="`Drawing of a ${type}`">
-    <!-- sky and ground run past the viewBox to fill any width -->
     <rect x="-200" y="-100" width="560" height="212" fill="#cfe9fb" />
     <circle cx="138" cy="20" r="10" fill="#ffd166" />
     <path d="M10 28q5-9 14-4 8-6 14 2 9 0 8 7H12q-5-1-2-5z" fill="#fff" opacity="0.85" />

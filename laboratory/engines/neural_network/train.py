@@ -1,7 +1,8 @@
 """Train the price MLP.
 
 Usage (from laboratory/):
-    python -m engines.neural_network.train                      # all CV folds (data.folds)
+    python -m engines.neural_network.train --config configs/condo_config.yml --name base   # all CV folds
+    python -m engines.neural_network.train --config configs/landed_config.yml --name base
     python -m engines.neural_network.train --folds 0            # single quick run on fold 0
     python -m engines.neural_network.train --name more_dropout  # save to <output_dir>/<name>/
 
@@ -9,7 +10,7 @@ Stratified k-fold CV (engines/common.py): each fold is the test set once and the
 rest, so every row gets one out-of-fold prediction. The script reports mean +- std over folds and the
 pooled out-of-fold score, which is what model comparisons should use.
 
-Writes to <output_dir>/ (default models/neural_network/), or <output_dir>/<name>/ with --name
+Writes to <output_dir>/ (models/<segment>/neural_network/), or <output_dir>/<name>/ with --name
 so experiments don't overwrite each other:
     model.pt              model from the first fold run
     metrics.json          metrics of the first fold run
@@ -165,7 +166,7 @@ def print_summary(summary):
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--config", default=str(LAB / "configs" / "neural_network_config.yml"))
+    ap.add_argument("--config", default=str(LAB / "configs" / "condo_config.yml"))
     ap.add_argument("--folds", type=int, nargs="+", help="only run these folds (default: all)")
     ap.add_argument("--name", help="experiment name: save to <output_dir>/<name>/ instead of <output_dir>/")
     args = ap.parse_args()

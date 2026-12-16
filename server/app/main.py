@@ -1,4 +1,3 @@
-"""Run from server/:  uvicorn app.main:app --reload   (interactive docs at /docs)"""
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -11,7 +10,8 @@ from app.services import service
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    model.predictor()  # load at startup, so a missing model or dataset fails right away
+    for segment in model.SEGMENTS:
+        model.predictor(segment)
     service.options()
     yield
 
@@ -19,7 +19,7 @@ async def lifespan(_: FastAPI):
 app = FastAPI(title="Property Valuation API", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],  # the Vite dev server
+    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
     allow_methods=["GET", "POST"],
     allow_headers=["*"],
 )

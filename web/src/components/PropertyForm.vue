@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import type { Options } from '@/api/api'
 import { form } from '@/form'
+import AppIcon from './AppIcon.vue'
 import BoreyPicker from './BoreyPicker.vue'
 import PropertyPhoto from './PropertyPhoto.vue'
 
@@ -9,12 +10,12 @@ const props = defineProps<{ options: Options; loading: boolean }>()
 const emit = defineEmits<{ submit: [] }>()
 
 const amenities = [
-  ['has_parking', 'Parking'],
-  ['has_lift', 'Lift'],
-  ['has_pool', 'Pool'],
-  ['has_gym', 'Gym'],
-  ['has_sauna', 'Sauna'],
-  ['on_main_road', 'On main road'],
+  ['has_parking', 'Parking', false],
+  ['has_lift', 'Lift', true],
+  ['has_pool', 'Pool', false],
+  ['has_gym', 'Gym', true],
+  ['has_sauna', 'Sauna', true],
+  ['on_main_road', 'On main road', false],
 ] as const
 
 const rooms = [
@@ -23,13 +24,13 @@ const rooms = [
 ] as const
 
 const isCondo = computed(() => form.property_type === 'Condo')
+const shownAmenities = computed(() => amenities.filter(([, , condoOnly]) => isCondo.value || !condoOnly))
 const provinces = computed(() => Object.keys(props.options.locations).sort())
 const districts = computed(() => Object.keys(props.options.locations[form.province] ?? {}).sort())
 const communes = computed(() =>
   (props.options.locations[form.province]?.[form.district] ?? []).filter((c) => c !== 'Unknown'),
 )
 
-// empty -> 1 -> 2 ..., and back to empty ("not sure") below zero
 function step(key: 'bedrooms' | 'bathrooms', by: 1 | -1, max: number) {
   const value = form[key]
   if (typeof value !== 'number') form[key] = by === 1 ? 1 : null
@@ -108,12 +109,8 @@ function step(key: 'bedrooms' | 'bathrooms', by: 1 | -1, max: number) {
       </div>
     </section>
 
-    <details class="group">
-      <summary class="flex list-none items-center justify-between text-sm font-semibold">
-        More details
-        <span class="text-xs font-medium text-black group-open:hidden">Show</span>
-        <span class="hidden text-xs font-medium text-black group-open:inline">Hide</span>
-      </summary>
+    <section>
+      <h3 class="text-sm font-semibold">More details</h3>
 
       <div class="mt-3 grid grid-cols-2 gap-3">
         <label v-if="isCondo" class="col-span-2">
@@ -144,7 +141,7 @@ function step(key: 'bedrooms' | 'bathrooms', by: 1 | -1, max: number) {
           <span class="label">Features</span>
           <div class="flex flex-wrap gap-2">
             <label
-              v-for="[key, text] in amenities"
+              v-for="[key, text] in shownAmenities"
               :key="key"
               class="cursor-pointer rounded border border-neutral-200 px-3.5 py-1.5 text-sm text-neutral-600 select-none hover:border-neutral-300 has-checked:border-black has-checked:bg-black has-checked:text-white has-focus-visible:outline-2 has-focus-visible:outline-black"
             >
@@ -154,7 +151,7 @@ function step(key: 'bedrooms' | 'bathrooms', by: 1 | -1, max: number) {
           </div>
         </div>
       </div>
-    </details>
+    </section>
 
     <div>
       <button

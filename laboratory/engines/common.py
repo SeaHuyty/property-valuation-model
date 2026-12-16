@@ -4,7 +4,10 @@ so every model is scored on the same held-out rows.
 Evaluation is stratified k-fold cross-validation: the rows are cut into `folds` parts (stratified by
 property_type); each fold is the test set once while the model trains on the rest, so every listing is
 scored exactly once, by a model that never saw it. Per-fold scores give mean +- std; the pooled
-out-of-fold predictions give one score over all rows."""
+out-of-fold predictions give one score over all rows.
+
+A config can set `data.types` (a list of property types) to train a segment model on those rows only,
+e.g. configs/condo_config.yml and configs/landed_config.yml. Row ids still refer to the full CSV."""
 from __future__ import annotations
 
 import json
@@ -24,9 +27,12 @@ def load_data(path) -> pd.DataFrame:
     return pd.read_csv(path if path.is_absolute() else LAB / path, encoding="utf-8-sig", low_memory=False)
 
 
-def load_splits(path, fold=0, folds=5, val_size=0.1, seed=42):
-    """Return train, val, test DataFrames for one fold of stratified k-fold CV (by property_type)."""
+def load_splits(path, fold=0, folds=5, val_size=0.1, seed=42, types=None):
+    """Return train, val, test DataFrames for one fold of stratified k-fold CV (by property_type).
+    `types`: keep only these property types (a segment model); row ids still index the full CSV."""
     d = load_data(path).reset_index(names="row")
+    if types:
+        d = d[d["property_type"].isin(types)].reset_index(drop=True)
     kf = StratifiedKFold(n_splits=folds, shuffle=True, random_state=seed)
     train_idx, test_idx = list(kf.split(d, d["property_type"]))[fold]
     train, test = d.iloc[train_idx], d.iloc[test_idx]
@@ -41,7 +47,7 @@ def cv_folds(cfg) -> list[int]:
 def fold_splits(cfg, fold):
     """load_splits with the config's data settings, then fold-level imputation if the config asks for it."""
     dc = cfg["data"]
-    splits = load_splits(dc["path"], fold, dc["folds"], dc["val_size"], dc["seed"])
+    splits = load_splits(dc["path"], fold, dc["folds"], dc["val_size"], dc["seed"], dc.get("types"))
     if dc.get("impute"):
         splits = impute(*splits, cols=dc["impute"], by=dc["impute_by"])
     return splits
@@ -65,9 +71,12 @@ def impute(train, *others, cols, by):
 
 
 def cv_id(cfg) -> dict:
-    """What makes two runs comparable: same data file, same folds."""
+    """What makes two runs comparable: same data file, same rows, same folds."""
     dc = cfg["data"]
-    return {"path": dc["path"], "folds": dc["folds"], "seed": dc["seed"]}
+    cv = {"path": dc["path"], "folds": dc["folds"], "seed": dc["seed"]}
+    if dc.get("types"):
+        cv["types"] = sorted(dc["types"])
+    return cv
 
 
 def regression_metrics(y_true, y_pred) -> dict:
@@ -131,7 +140,7 @@ def test_predictions(test, price, target="price_usd", fold=None) -> pd.DataFrame
 
 
 # ---- shared driver for the notebook baselines (engines/median_baseline, linear_regression, ridge_regression)
-CONFIG = LAB / "configs" / "neural_network_config.yml"  # baselines reuse its data split + feature lists
+CONFIG = LAB / "configs" / "condo_config.yml"  # default segment; set LAB_CONFIG=configs/landed_config.yml for landed
 LOG_CLIP = (np.log(1_000), np.log(100_000_000))       # keeps a wild extrapolation from overflowing exp()
 
 

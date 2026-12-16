@@ -1,4 +1,3 @@
-// Types and calls for the backend. Mirrors server/app/schemas/schema.py.
 const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8000'
 
 export interface DistrictStat {
@@ -6,6 +5,9 @@ export interface DistrictStat {
   province: string
   district: string
   median_price_per_m2: number
+  median_price_usd: number
+  price_p25_usd: number
+  price_p75_usd: number
   listings: number
 }
 
@@ -13,7 +15,7 @@ export interface Options {
   property_types: string[]
   title_deeds: string[]
   boreys: string[]
-  locations: Record<string, Record<string, string[]>> // province -> district -> communes
+  locations: Record<string, Record<string, string[]>>
   min_area_m2: Record<string, number>
   district_stats: DistrictStat[]
 }
@@ -49,7 +51,7 @@ export interface Comparable {
   bathrooms: number | null
   price_usd: number
   price_per_m2: number
-  url?: string | null // the listing on the site it came from
+  url?: string | null
   image_url?: string | null
   image_urls?: string[]
   similarity?: number | null // photo search only: 0-1
@@ -58,7 +60,7 @@ export interface Comparable {
 export interface Factor {
   name: string
   value: string
-  effect_usd: number // compared with a typical listing of the same type
+  effect_usd: number
 }
 
 export interface Prediction {
@@ -85,7 +87,6 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   if (!response.ok) {
     const body = await response.json().catch(() => null)
     const detail = body?.detail
-    // our own checks send a string, FastAPI's field validation sends a list
     const message = Array.isArray(detail)
       ? detail.map((d) => `${d.loc.at(-1)}: ${d.msg}`).join('; ')
       : detail

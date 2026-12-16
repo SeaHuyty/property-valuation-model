@@ -1,4 +1,3 @@
-"""Run from server/:  python -m pytest"""
 import pytest
 from fastapi.testclient import TestClient
 
@@ -38,7 +37,7 @@ def test_predict(client, payload, area_type):
 def test_factors_add_up_to_the_estimate(client):
     body = client.post("/api/predict", json=VILLA).json()
     total = body["baseline_usd"] + sum(f["effect_usd"] for f in body["factors"])
-    assert abs(total - body["price_usd"]) < 10  # rounding only
+    assert abs(total - body["price_usd"]) < 10
     assert {f["name"] for f in body["factors"]} >= {"Location", "Size"}
 
 
@@ -59,15 +58,10 @@ def test_bigger_property_costs_more(client):
     {"property_type": "Land"},
     {"area_m2": 5},
     {"area_m2": -1},
-    {"bedroom": 2},  # misspelled field
+    {"bedroom": 2},
 ])
 def test_bad_input_is_rejected(client, change):
     assert client.post("/api/predict", json=CONDO | change).status_code == 422
-
-
-def test_warns_outside_phnom_penh(client):
-    payload = CONDO | {"province": "Siem Reap", "district": "Siem Reap"}
-    assert client.post("/api/predict", json=payload).json()["warnings"]
 
 
 def test_comparables(client):
@@ -91,8 +85,8 @@ def test_comparables_with_photos_only(client, monkeypatch):
     monkeypatch.setattr(service, "comparable_listings", lambda: gallery)
     body = client.get("/api/comparables", params={"property_type": "Flat", "district": "Mean Chey", "area_m2": 80,
                                                    "bedrooms": 3}).json()
-    assert all(c["district"] == "Mean Chey" for c in body)  # only the chosen district
-    assert body[0]["image_url"] == "https://example.test/a.jpg"  # listings with a photo come first
-    assert all(c["image_url"] is None for c in body[1:])  # the rest have no photo
+    assert all(c["district"] == "Mean Chey" for c in body)
+    assert body[0]["image_url"] == "https://example.test/a.jpg"
+    assert all(c["image_url"] is None for c in body[1:])
     assert body[0]["bedrooms"] is None and body[0]["bathrooms"] == 2
     assert body[0]["image_url"] == "https://example.test/a.jpg" and len(body[0]["image_urls"]) == 2

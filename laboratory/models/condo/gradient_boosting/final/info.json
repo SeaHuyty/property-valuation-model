@@ -1,0 +1,86 @@
+{
+  "rows": 3704,
+  "types": [
+    "Condo"
+  ],
+  "trees": [
+    614,
+    571,
+    545,
+    620,
+    787,
+    291,
+    289,
+    215,
+    265,
+    255
+  ],
+  "config": {
+    "data": {
+      "path": "data/clean/data_filtered.csv",
+      "types": [
+        "Condo"
+      ],
+      "target": "price_usd",
+      "folds": 5,
+      "val_size": 0.1,
+      "seed": 42
+    },
+    "features": {
+      "categorical": [
+        "district",
+        "commune",
+        "borey_name",
+        "title_deed"
+      ],
+      "numeric": [
+        "area_m2",
+        "floor_level",
+        "bedrooms",
+        "bathrooms"
+      ],
+      "log": [
+        "area_m2"
+      ],
+      "binary": [
+        "in_borey",
+        "has_gym",
+        "has_lift",
+        "has_parking",
+        "has_pool",
+        "has_sauna",
+        "on_main_road",
+        "area_m2_missing",
+        "bedrooms_missing",
+        "bathrooms_missing",
+        "floor_level_missing"
+      ],
+      "min_count": 5,
+      "max_embedding_dim": 16
+    },
+    "model": {
+      "numeric_hidden": 32,
+      "hidden": [
+        256,
+        128,
+        64
+      ],
+      "dropout": 0.25,
+      "embedding_dropout": 0.1,
+      "activation": "leaky_relu"
+    },
+    "train": {
+      "batch_size": 256,
+      "epochs": 300,
+      "lr": 0.001,
+      "weight_decay": 0.0001,
+      "loss": "huber",
+      "huber_delta": 1.0,
+      "patience": 30,
+      "lr_patience": 10,
+      "lr_factor": 0.5
+    },
+    "output_dir": "models/condo/neural_network",
+    "models_dir": "models/condo"
+  }
+}

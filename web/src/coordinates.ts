@@ -1,4 +1,3 @@
-// Approximate centres, only for placing pins on the map. The training data has no coordinates.
 export type LatLng = [number, number]
 
 export const PROVINCES: Record<string, LatLng> = {
@@ -26,7 +25,6 @@ export const PROVINCES: Record<string, LatLng> = {
 }
 
 export const DISTRICTS: Record<string, LatLng> = {
-  // Phnom Penh
   '7 Makara': [11.563, 104.91],
   'Boeng Keng Kang': [11.546, 104.919],
   'Chamkar Mon': [11.532, 104.933],
@@ -41,7 +39,6 @@ export const DISTRICTS: Record<string, LatLng> = {
   'Russey Keo': [11.612, 104.905],
   'Sen Sok': [11.588, 104.862],
   'Tuol Kouk': [11.575, 104.893],
-  // the busiest districts elsewhere
   'Akreiy Ksatr': [11.585, 104.965],
   'Angk Snuol': [11.53, 104.73],
   'Kien Svay': [11.47, 105.07],

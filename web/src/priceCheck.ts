@@ -1,4 +1,3 @@
-// Compares a seller's asking price with the estimate and its likely range.
 import type { Prediction } from '@/api/api'
 import { usd } from '@/format'
 
@@ -7,10 +6,10 @@ export interface Verdict {
   detail: string
 }
 
-const CLOSE = 0.1 // within 10% of the estimate counts as close to it
+const CLOSE = 0.1
 
 export function checkPrice(asking: number, result: Prediction): Verdict | undefined {
-  if (!(asking >= 1000)) return undefined // still typing, or not a property price
+  if (!(asking >= 1000)) return undefined
 
   const difference = asking / result.price_usd - 1
   const percent = Math.round(Math.abs(difference) * 100)
