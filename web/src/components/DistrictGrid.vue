@@ -1,5 +1,4 @@
 <script setup lang="ts">
-// Grid view before there is an estimate: the districts as cards instead of map pins.
 import { computed } from 'vue'
 import type { Options } from '@/api/api'
 import { form } from '@/form'
@@ -17,7 +16,7 @@ const stats = computed(() =>
 <template>
   <div>
     <h2 class="text-base font-semibold">{{ form.property_type }} prices in {{ form.province }}</h2>
-    <p class="text-xs text-neutral-500">Median asking price per m². Choose a district, then estimate.</p>
+    <p class="text-xs text-neutral-500">Typical asking price and median price per m². Choose a district, then estimate.</p>
     <p v-if="!stats.length" class="mt-4 text-sm text-neutral-500">No listings of this type here.</p>
     <ul class="mt-4 grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-3">
       <li v-for="s in stats" :key="s.district">
@@ -32,8 +31,9 @@ const stats = computed(() =>
             No photo available
           </span>
           <span class="block p-3">
-            <span class="block text-base font-bold">{{ usd(s.median_price_per_m2) }}</span>
+            <span class="block text-base font-bold">{{ usd(s.median_price_usd) }}</span>
             <span class="block text-sm">{{ s.district }}</span>
+            <span class="block text-xs">{{ usd(s.median_price_per_m2) }} per m²</span>
             <span class="block text-xs text-neutral-500">{{ s.listings }} listings</span>
           </span>
         </button>

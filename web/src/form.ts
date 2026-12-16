@@ -1,8 +1,6 @@
-// The property being valued. Shared by the type tabs, the form and the map.
 import { reactive, watch } from 'vue'
 import type { PropertyInput } from '@/api/api'
 
-// Number fields hold '' or null when empty; empty ones are not sent, so the server fills in a typical value.
 type OptionalNumber = number | '' | null
 
 export const form = reactive({
@@ -26,7 +24,6 @@ export const form = reactive({
   on_main_road: false,
 })
 
-// sync, so a district set right after a province is not wiped
 watch(() => form.province, () => (form.district = ''), { flush: 'sync' })
 watch(() => form.district, () => (form.commune = 'Unknown'), { flush: 'sync' })
 
@@ -44,3 +41,11 @@ export function toInput(): PropertyInput {
     land_length_m: isCondo ? undefined : optional(form.land_length_m),
   }
 }
+
+watch(
+  () => form.property_type,
+  (type) => {
+    if (type !== 'Condo') form.has_gym = form.has_lift = form.has_sauna = false
+  },
+  { flush: 'sync' },
+)

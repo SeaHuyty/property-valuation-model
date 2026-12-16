@@ -1,12 +1,9 @@
 fastapi
 uvicorn
 pydantic>=2
-# needed to load and run the model from laboratory/
 numpy
 pandas>=2.0
-scikit-learn>=1.4
-torch>=2.2
+scikit-learn==1.9.1
 pyyaml>=6.0
-# tests
 pytest
 httpx

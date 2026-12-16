@@ -17,7 +17,7 @@ const error = ref('')
 const loading = ref(false)
 const view = ref<(typeof views)[number]>('map')
 const settingsOpen = ref(true)
-let requestId = 0 // only the newest request may change the page
+let requestId = 0
 let timer: number | undefined
 
 async function loadOptions() {
@@ -45,25 +45,22 @@ async function estimate() {
 
 function closeResult() {
   clearTimeout(timer)
-  requestId++ // an estimate still on its way is dropped
+  requestId++
   loading.value = false
   result.value = undefined
   error.value = ''
 }
 
-// enough of the form to ask for an estimate
 const ready = () =>
   form.district !== '' && Number(form.area_m2) >= (options.value?.min_area_m2[form.property_type] ?? 1)
 
-// While an estimate is showing it stays open and follows the form: a moment after the last change it is
-// asked for again, so the new price shows up without pressing the button.
 watch(
   form,
   () => {
     clearTimeout(timer)
     if (!result.value) {
       if (loading.value) {
-        requestId++ // the first estimate was for an older form
+        requestId++
         loading.value = false
       }
       return
@@ -77,30 +74,13 @@ onMounted(loadOptions)
 
 <template>
   <div class="flex min-h-screen flex-col lg:h-screen">
-    <header class="grid items-center gap-3 border-b border-neutral-200 px-4 py-2.5 xl:grid-cols-[1fr_auto_1fr]">
+    <header class="flex items-center justify-between gap-3 border-b border-neutral-200 px-4 py-2.5">
       <h1 class="flex items-center gap-2 text-base font-bold whitespace-nowrap">
         <span class="grid size-7 place-items-center rounded bg-black text-white"><AppIcon name="House" /></span>
         Property Valuation
       </h1>
-      <nav
-        v-if="options"
-        class="flex max-w-full gap-1 overflow-x-auto [scrollbar-width:none] xl:justify-center"
-        aria-label="Property type"
-      >
-        <button
-          v-for="type in options.property_types"
-          :key="type"
-          type="button"
-          class="flex items-center gap-1.5 rounded px-3 py-1.5 text-sm whitespace-nowrap"
-          :class="form.property_type === type ? 'bg-black text-white' : 'text-neutral-500 hover:bg-neutral-100'"
-          :aria-pressed="form.property_type === type"
-          @click="form.property_type = type"
-        >
-          <AppIcon :name="type" />{{ type }}
-        </button>
-      </nav>
       <div
-        class="flex justify-self-start rounded border border-neutral-300 p-0.5 xl:justify-self-end"
+        class="flex rounded border border-neutral-300 p-0.5"
         role="group"
         aria-label="View"
       >
@@ -146,7 +126,6 @@ onMounted(loadOptions)
         </div>
       </aside>
 
-      <!-- map view: the results sit between the settings and the map -->
       <div
         v-if="result && view === 'map'"
         class="space-y-6 border-b border-neutral-200 p-4 lg:w-[clamp(22rem,40vw,42rem)] lg:shrink-0 lg:overflow-y-auto lg:border-r lg:border-b-0"
@@ -155,7 +134,6 @@ onMounted(loadOptions)
         <ResultPanel :result="result" :class="{ 'opacity-50': loading }" />
       </div>
 
-      <!-- v-show keeps the map where it was while the grid is open; isolate keeps its z-indexes inside -->
       <div v-show="view === 'map'" class="relative isolate h-96 min-w-0 lg:h-auto lg:flex-1">
         <DistrictMap :options="options" :result="result" />
       </div>

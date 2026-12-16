@@ -1,4 +1,3 @@
-"""Request and response shapes of the API. This is the contract the frontend relies on."""
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -8,7 +7,7 @@ TitleDeed = Literal["Hard Title", "Strata Title", "Soft Title", "Long-Term Lease
 
 
 class PropertyInput(BaseModel):
-    model_config = ConfigDict(extra="forbid")  # a misspelled field is an error, not silently ignored
+    model_config = ConfigDict(extra="forbid")
 
     property_type: PropertyType
     province: str = "Phnom Penh"
@@ -18,7 +17,6 @@ class PropertyInput(BaseModel):
     title_deed: TitleDeed = "Unknown"
 
     area_m2: float = Field(gt=0, le=20_000, description="Condo: unit floor area. Other types: land area.")
-    # Leave these out when unknown: a typical value for the property type is used.
     land_width_m: float | None = Field(None, gt=0, le=200, description="Ignored for condos")
     land_length_m: float | None = Field(None, gt=0, le=300, description="Ignored for condos")
     floor_level: int | None = Field(None, ge=0, le=70, description="Condos only")
@@ -39,11 +37,10 @@ class Comparable(BaseModel):
     commune: str
     borey_name: str
     area_m2: float
-    bedrooms: int | None  # None = the listing did not say
+    bedrooms: int | None
     bathrooms: int | None
     price_usd: float
     price_per_m2: float
-    # Where the listing came from. Empty until the photo file has been built.
     url: str | None = None
     image_url: str | None = None
     image_urls: list[str] = []
@@ -74,6 +71,9 @@ class DistrictStat(BaseModel):
     province: str
     district: str
     median_price_per_m2: float
+    median_price_usd: float
+    price_p25_usd: float
+    price_p75_usd: float
     listings: int
 
 

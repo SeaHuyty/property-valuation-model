@@ -1,4 +1,3 @@
-"""What the endpoints do: dropdown options, comparable listings and valuation."""
 from functools import lru_cache
 
 import numpy as np
@@ -8,11 +7,9 @@ from app.database import comparable_listings, listings
 from app.models import model
 from app.schemas.schema import Comparable, DistrictStat, Options, Prediction, PropertyInput
 
-# The same minimums the training data was filtered with (laboratory/data/analysis/filter_data.ipynb).
 MIN_AREA_M2 = {"Condo": 25, "Flat": 25, "House": 30, "Link House": 30, "Shophouse": 30,
                "Twin Villa": 50, "Villa": 50}
 
-# order of the type tabs in the UI
 TYPE_ORDER = ["House", "Link House", "Shophouse", "Villa", "Twin Villa", "Flat", "Condo"]
 
 
@@ -20,7 +17,7 @@ def _type_rank(name: str) -> tuple[int, str]:
     return (TYPE_ORDER.index(name) if name in TYPE_ORDER else len(TYPE_ORDER), name)
 
 
-MAX_COMPARABLES = 40  # the page shows a few and loads more on request
+MAX_COMPARABLES = 40
 
 
 class InvalidInput(ValueError):
@@ -44,36 +41,37 @@ def options() -> Options:
 
 
 def _district_stats() -> list[DistrictStat]:
-    """Median asking price per m2, from listings that stated their area."""
     data = listings()
-    data = data[data["area_m2_missing"] == 0]
-    per_m2 = data["price_usd"] / data["area_m2"]
-    groups = per_m2.groupby([data["property_type"], data["province"], data["district"]])
-    return [
-        DistrictStat(property_type=t, province=p, district=d,
-                     median_price_per_m2=round(float(v.median()), 2), listings=len(v))
-        for (t, p, d), v in groups
-    ]
+    data = data[data["area_m2_missing"] == 0].assign(per_m2=lambda d: d["price_usd"] / d["area_m2"])
+    stats = []
+    for (t, p, d), group in data.groupby(["property_type", "province", "district"]):
+        price = group["price_usd"]
+        stats.append(DistrictStat(
+            property_type=t, province=p, district=d,
+            median_price_per_m2=round(float(group["per_m2"].median()), 2),
+            median_price_usd=round(float(price.median())),
+            price_p25_usd=round(float(price.quantile(0.25))),
+            price_p75_usd=round(float(price.quantile(0.75))),
+            listings=len(group),
+        ))
+    return stats
 
 
 def comparables(property_type: str, district: str, area_m2: float,
                 bedrooms: int | None = None, limit: int = 5) -> list[Comparable]:
-    """Listings of the same type in the same district, closest in size.
-
-    Listings with a photo come first; the rest are filled from the training listings (no photo)."""
     columns = ["property_type", "district", "commune", "borey_name", "area_m2", "area_m2_missing",
                "bedrooms", "bedrooms_missing", "bathrooms", "bathrooms_missing", "price_usd"]
     gallery = comparable_listings()
     pool = listings()[columns].assign(url="", image_url="", image_urls="", has_photo=False)
     if gallery is not None:
         photos = gallery[columns + ["url", "image_url", "image_urls"]].assign(has_photo=True)
-        key = ["district", "commune", "area_m2", "price_usd"]  # the same listing, once with and once without a photo
+        key = ["district", "commune", "area_m2", "price_usd"]
         pool = pool[~pool.set_index(key).index.isin(photos.set_index(key).index)]
         pool = pd.concat([photos, pool], ignore_index=True)
     match = pool[(pool["property_type"] == property_type) & (pool["district"] == district)]
 
     distance = np.abs(np.log(match["area_m2"] / area_m2))
-    distance += match["area_m2_missing"]  # an imputed area is a poor match
+    distance += match["area_m2_missing"]
     if bedrooms is not None:
         distance += 0.15 * (match["bedrooms"] - bedrooms).abs().where(match["bedrooms_missing"] == 0, 1)
 
@@ -105,7 +103,6 @@ def _photo(row) -> dict:
 
 
 def _check(item: PropertyInput) -> list[str]:
-    """Reject impossible input; return warnings for input the model knows little about."""
     districts = options().locations.get(item.province)
     if districts is None:
         raise InvalidInput(f"Unknown province: {item.province}")

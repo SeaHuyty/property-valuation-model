@@ -1,5 +1,4 @@
 <script setup lang="ts">
-// A text box with suggestions that shows a few at a time, since there are hundreds of projects.
 import { computed, ref, watch } from 'vue'
 
 const PAGE = 10
@@ -11,7 +10,6 @@ const limit = ref(PAGE)
 
 const matches = computed(() => {
   const query = value.value.trim().toLowerCase()
-  // once a project is picked, reopening lists them all again
   if (props.options.includes(value.value)) return props.options
   return props.options.filter((o) => o.toLowerCase().includes(query))
 })
@@ -38,7 +36,6 @@ function pick(option: string) {
       @click="open = true"
       @input="open = true"
     />
-    <!-- mousedown.prevent keeps the focus in the text box while the list is used -->
     <div
       v-if="open"
       class="absolute right-0 z-20 mt-1 max-h-64 w-64 overflow-y-auto rounded border border-neutral-300 bg-white py-1 shadow-md"

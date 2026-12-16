@@ -1,5 +1,4 @@
 <script setup lang="ts">
-// What pushed the estimate up or down, compared with a typical listing of the same type.
 import { computed, ref } from 'vue'
 import type { Prediction } from '@/api/api'
 import { usd } from '@/format'
@@ -8,7 +7,6 @@ import AppIcon from './AppIcon.vue'
 const props = defineProps<{ result: Prediction }>()
 const open = ref(false)
 
-// the effects that are too small to matter are left out
 const shown = computed(() => props.result.factors.filter((f) => Math.abs(f.effect_usd) >= props.result.price_usd * 0.005))
 const biggest = computed(() => Math.max(...shown.value.map((f) => Math.abs(f.effect_usd)), 1))
 const signed = (value: number) => (value < 0 ? '−' : '+') + usd(Math.abs(value))
@@ -37,7 +35,6 @@ const signed = (value: number) => (value < 0 ? '−' : '+') + usd(Math.abs(value
           </span>
           <span class="shrink-0 font-semibold">{{ signed(f.effect_usd) }}</span>
         </div>
-        <!-- bars grow from the middle: right = adds to the price, left = lowers it -->
         <div class="relative mt-1 h-1.5 bg-neutral-100">
           <div class="absolute inset-y-0 left-1/2 w-px bg-neutral-400" />
           <div

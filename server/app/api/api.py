@@ -1,4 +1,3 @@
-"""HTTP endpoints. Logic lives in services/."""
 from fastapi import APIRouter, HTTPException, Query
 
 from app.schemas.schema import Comparable, Options, Prediction, PropertyInput, PropertyType
