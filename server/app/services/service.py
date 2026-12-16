@@ -4,8 +4,8 @@ import numpy as np
 import pandas as pd
 
 from app.database import comparable_listings, listings
-from app.models import model
-from app.schemas.schema import Comparable, DistrictStat, Options, Prediction, PropertyInput
+from app.models import image_model, model
+from app.schemas.schema import Comparable, DistrictStat, ImageAnalysis, Options, Prediction, PropertyInput, TypeGuess
 
 MIN_AREA_M2 = {"Condo": 25, "Flat": 25, "House": 30, "Link House": 30, "Shophouse": 30,
                "Twin Villa": 50, "Villa": 50}
@@ -144,3 +144,27 @@ def valuate(item: PropertyInput) -> Prediction:
         warnings=warnings,
         comparables=comparables(item.property_type, item.district, item.area_m2, item.bedrooms, limit=MAX_COMPARABLES),
     )
+
+
+def analyze_image(image_bytes: bytes, limit: int = 6) -> ImageAnalysis:
+    """Guess the property type from a photo and find listings whose photos look alike."""
+    vector = image_model.embed(image_bytes)
+    guesses = sorted(image_model.type_probabilities(vector).items(), key=lambda kv: -kv[1])
+    gallery = comparable_listings()
+    similar = []
+    for row, similarity in image_model.similar_rows(vector, limit * 2):
+        if gallery is None or row not in gallery.index:
+            continue
+        r = gallery.loc[row]
+        similar.append(Comparable(
+            property_type=r["property_type"], district=r["district"], commune=r["commune"],
+            borey_name=r["borey_name"], area_m2=r["area_m2"],
+            bedrooms=None if r["bedrooms_missing"] else int(r["bedrooms"]),
+            bathrooms=None if r["bathrooms_missing"] else int(r["bathrooms"]),
+            price_usd=r["price_usd"], price_per_m2=round(r["price_usd"] / r["area_m2"], 2),
+            url=r["url"], image_url=r["image_url"],
+            image_urls=[u for u in r["image_urls"].split(" | ") if u],
+            similarity=round(similarity, 3)))
+    return ImageAnalysis(
+        type_guesses=[TypeGuess(property_type=t, probability=round(p, 3)) for t, p in guesses[:3]],
+        similar=similar[:limit])

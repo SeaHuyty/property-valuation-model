@@ -4,6 +4,7 @@ import type { Options } from '@/api/api'
 import { form } from '@/form'
 import AppIcon from './AppIcon.vue'
 import BoreyPicker from './BoreyPicker.vue'
+import PropertyPhoto from './PropertyPhoto.vue'
 
 const props = defineProps<{ options: Options; loading: boolean }>()
 const emit = defineEmits<{ submit: [] }>()
@@ -39,26 +40,7 @@ function step(key: 'bedrooms' | 'bathrooms', by: 1 | -1, max: number) {
 
 <template>
   <form class="space-y-5" @submit.prevent="emit('submit')">
-    <section>
-      <h3 class="mb-3 text-sm font-semibold">Property type</h3>
-      <div class="flex flex-wrap gap-2" role="group" aria-label="Property type">
-        <button
-          v-for="type in options.property_types"
-          :key="type"
-          type="button"
-          class="flex items-center gap-1.5 rounded border px-3 py-1.5 text-sm whitespace-nowrap"
-          :class="
-            form.property_type === type
-              ? 'border-black bg-black text-white'
-              : 'border-neutral-200 text-neutral-600 hover:border-neutral-300'
-          "
-          :aria-pressed="form.property_type === type"
-          @click="form.property_type = type"
-        >
-          <AppIcon :name="type" />{{ type }}
-        </button>
-      </div>
-    </section>
+    <PropertyPhoto :types="options.property_types" />
 
     <section class="grid grid-cols-2 gap-3">
       <h3 class="col-span-2 text-sm font-semibold">Location</h3>

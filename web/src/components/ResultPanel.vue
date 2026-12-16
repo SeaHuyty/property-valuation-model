@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import type { Comparable, Prediction } from '@/api/api'
 import { usd } from '@/format'
+import { photoAnalysis } from '@/photo'
 import AppIcon from './AppIcon.vue'
 
 const props = defineProps<{ result: Prediction }>()
@@ -23,6 +24,7 @@ function toggleOrder() {
   ascending.value = !ascending.value
   page.value = 1
 }
+const photoOpen = ref(true) // the "looks like your photo" section can be folded away
 const hasPhotos = () => props.result.comparables.some((c) => c.image_url)
 const broken = ref(new Set<string>())
 const photo = (c: Comparable) => (c.image_url && !broken.value.has(c.image_url) ? c.image_url : null)
@@ -36,6 +38,34 @@ function place(listing: Comparable) {
 
 <template>
   <div>
+    <section v-if="photoAnalysis?.similar.length" class="mb-6">
+      <button type="button" class="flex w-full items-center justify-between gap-2 text-left"
+        :aria-expanded="photoOpen" aria-controls="photo-matches" @click="photoOpen = !photoOpen">
+        <span>
+          <span class="block text-base font-semibold">Looks like your photo</span>
+          <span class="block text-xs text-neutral-500">{{ photoAnalysis.similar.length }} listings with the most alike photos · photos from realestate.com.kh</span>
+        </span>
+        <span class="flex shrink-0 items-center gap-1 rounded border border-neutral-300 px-2.5 py-1 text-xs font-semibold hover:border-black">
+          {{ photoOpen ? 'Hide' : 'Show' }}
+          <AppIcon name="chevron" class="size-3 transition-transform" :class="{ 'rotate-180': photoOpen }" />
+        </span>
+      </button>
+      <ul v-show="photoOpen" id="photo-matches" class="mt-3 grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-3">
+        <li v-for="listing in photoAnalysis.similar" :key="listing.url ?? listing.image_url ?? ''"
+          class="overflow-hidden rounded border border-neutral-200 hover:border-black">
+          <a :href="listing.url ?? undefined" target="_blank" rel="noopener noreferrer" class="block" title="View the original listing">
+            <img :src="listing.image_url!" :alt="`${listing.property_type} in ${listing.district}`" loading="lazy"
+              referrerpolicy="no-referrer" class="h-28 w-full object-cover" />
+            <div class="p-2">
+              <p class="font-bold">{{ usd(listing.price_usd) }}</p>
+              <p class="truncate text-xs text-neutral-500">{{ listing.property_type }} · {{ listing.district }}</p>
+              <p v-if="listing.similarity != null" class="text-xs text-neutral-500">{{ Math.round(listing.similarity * 100) }}% alike</p>
+            </div>
+          </a>
+        </li>
+      </ul>
+    </section>
+
     <h2 class="text-base font-semibold">Similar listings</h2>
     <p class="text-xs text-neutral-500">{{ result.comparables.length }} closest matches<template v-if="pages > 1"> · page {{ page }} of {{ pages }}</template><template v-if="hasPhotos()"> · photos from realestate.com.kh</template></p>
 

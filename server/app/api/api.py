@@ -1,6 +1,10 @@
-from fastapi import APIRouter, HTTPException, Query
 
-from app.schemas.schema import Comparable, Options, Prediction, PropertyInput, PropertyType
+"""HTTP endpoints. Logic lives in services/."""
+from fastapi import APIRouter, File, HTTPException, Query, UploadFile
+
+
+from app.schemas.schema import Comparable, ImageAnalysis, Options, Prediction, PropertyInput, PropertyType
+from app.models import image_model
 from app.services import service
 
 router = APIRouter(prefix="/api")
@@ -33,3 +37,20 @@ def get_comparables(
     limit: int = Query(5, ge=1, le=20),
 ) -> list[Comparable]:
     return service.comparables(property_type, district, area_m2, bedrooms, limit)
+
+
+MAX_IMAGE_BYTES = 8 * 1024 * 1024
+
+
+@router.post("/analyze-image", response_model=ImageAnalysis)
+async def analyze_image(file: UploadFile = File(...)) -> ImageAnalysis:
+    """A photo in; the likely property types and listings with similar-looking photos out."""
+    if not image_model.available():
+        raise HTTPException(status_code=503, detail="The photo model is not trained yet.")
+    data = await file.read(MAX_IMAGE_BYTES + 1)
+    if len(data) > MAX_IMAGE_BYTES:
+        raise HTTPException(status_code=413, detail="The photo is larger than 8 MB.")
+    try:
+        return service.analyze_image(data)
+    except image_model.BadImage as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
