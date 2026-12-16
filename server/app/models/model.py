@@ -1,4 +1,7 @@
-"""The price models behind the API: one NN for condos, one for landed property (every other type)."""
+"""The price models behind the API: gradient-boosting ensembles, one for condos, one for landed property (every other type).
+
+Each is trained on all of its segment's rows (laboratory/engines/gradient_boosting/train.py); the price range comes from
+the same recipe's cross-validated (out-of-fold) errors."""
 import sys
 from functools import lru_cache
 
@@ -8,9 +11,11 @@ import pandas as pd
 from app.database import LAB, listings
 
 sys.path.insert(0, str(LAB))  # the training code lives in laboratory/
-from engines.neural_network.inference import PricePredictor  # noqa: E402
+from engines.gradient_boosting.ensemble import GBPredictor  # noqa: E402
 
-MODEL_DIRS = {segment: LAB / "models" / segment / "neural_network" / "base" for segment in ("condo", "landed")}
+SEGMENTS = ("condo", "landed")
+MODEL_FILES = {s: LAB / "models" / s / "gradient_boosting" / "final" / "model.joblib" for s in SEGMENTS}
+OOF_FILES = {s: LAB / "models" / s / "gradient_boosting" / "ensemble" / "oof_predictions.csv" for s in SEGMENTS}
 RANGE_COVERAGE = 0.8
 
 
@@ -19,14 +24,14 @@ def segment(property_type: str) -> str:
 
 
 @lru_cache
-def predictor(segment: str) -> PricePredictor:
-    return PricePredictor(MODEL_DIRS[segment] / "model.pt")
+def predictor(segment: str) -> GBPredictor:
+    return GBPredictor.load(MODEL_FILES[segment])
 
 
 @lru_cache
 def _error_band(segment: str) -> tuple[float, float]:
     """10th and 90th percentile of actual / predicted over the segment's rows, each predicted out-of-fold."""
-    test = pd.read_csv(MODEL_DIRS[segment] / "oof_predictions.csv")
+    test = pd.read_csv(OOF_FILES[segment])
     low, high = (test["actual"] / test["predicted"]).quantile([0.1, 0.9])
     return float(low), float(high)
 
