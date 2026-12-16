@@ -6,7 +6,7 @@ import type { PropertyInput } from '@/api/api'
 type OptionalNumber = number | '' | null
 
 export const form = reactive({
-  property_type: 'Condo',
+  property_type: 'House',
   province: 'Phnom Penh',
   district: '',
   commune: 'Unknown',

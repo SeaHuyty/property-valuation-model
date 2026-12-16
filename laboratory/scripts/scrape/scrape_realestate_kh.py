@@ -40,7 +40,10 @@ COLUMNS = [
     "land_dim_raw", "house_dim_raw", "land_width_m", "land_length_m",
     "house_width_m", "house_length_m",
     "property_features", "amenities", "description", "notes",
+    "image_url", "image_urls",
 ]
+MAX_IMAGES = 5
+IMAGE_SIZE = "750x562"  # one of the sizes the site itself serves
 
 LD_RE = re.compile(r'<script type="application/ld\+json">(.*?)</script>', re.S)
 NEXT_RE = re.compile(r'__NEXT_DATA__" type="application/json">(.*?)</script>', re.S)
@@ -175,7 +178,19 @@ def parse_detail(url: str, html: str) -> dict:
         "amenities": feature_list(features, "Amenities"),
         "description": desc.replace("\n", " | ")[:2000],
         "notes": "; ".join(notes),
+        "image_url": (imgs := image_urls(d))[0] if imgs else "",
+        "image_urls": " | ".join(imgs),
     }
+
+
+def image_urls(d: dict) -> list[str]:
+    """Listing photos only (not the agent's or office's pictures). We store links, not the files."""
+    urls = []
+    for img in d.get("showCase", {}).get("images", [])[:MAX_IMAGES]:
+        thumbs = [t.get("url", "") for t in img.get("thumbnails", [])]
+        sized = next((u for u in thumbs if IMAGE_SIZE in u), "")
+        urls.append(sized or img.get("url", ""))
+    return [u for u in urls if u]
 
 
 def existing_urls(path: Path) -> set[str]:
@@ -183,6 +198,68 @@ def existing_urls(path: Path) -> set[str]:
         return set()
     with path.open(newline="", encoding="utf-8") as f:
         return {r["url"] for r in csv.DictReader(f)}
+
+
+def add_missing_columns(path: Path) -> None:
+    """Rewrite an older CSV with the new image columns (empty) so appended rows line up."""
+    if not path.exists() or path.stat().st_size == 0:
+        return
+    with path.open(newline="", encoding="utf-8") as f:
+        rows = list(csv.DictReader(f))
+        have = list(rows[0].keys()) if rows else None
+    if have is None or have == COLUMNS:
+        return
+    with path.open("w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=COLUMNS, restval="", extrasaction="ignore")
+        w.writeheader()
+        w.writerows(rows)
+
+
+def save_rows(path: Path, rows: list[dict]) -> None:
+    """Write to a temp file, then swap it in, so a crash or Ctrl+C never leaves a half-written CSV."""
+    tmp = path.with_suffix(".tmp")
+    with tmp.open("w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=COLUMNS, restval="", extrasaction="ignore")
+        w.writeheader()
+        w.writerows(rows)
+    tmp.replace(path)
+
+
+def backfill_images(path: Path, delay: float, limit: int) -> None:
+    """Fetch the photo links for rows that were scraped before we saved them. Resumable; Ctrl+C is safe."""
+    add_missing_columns(path)
+    with path.open(newline="", encoding="utf-8") as f:
+        rows = list(csv.DictReader(f))
+    todo = [r for r in rows if not r["image_url"]]
+    if limit:
+        todo = todo[:limit]
+    print(f"{len(todo)} rows to fill ({sum(1 for r in rows if not r['image_url'])} of {len(rows)} have no image yet); "
+          f"about {delay + delay * 0.2:.0f}s per row. Ctrl+C is safe: progress is saved.", flush=True)
+    session, done = requests.Session(), 0
+    try:
+        for i, r in enumerate(todo, 1):
+            time.sleep(delay + random.uniform(0, delay * 0.4))
+            try:
+                html = get(session, r["url"])
+                d = json.loads(NEXT_RE.search(html).group(1))["props"]["pageProps"]["cacheData"]["listing"]["data"]
+                imgs = image_urls(d)
+                r["image_url"], r["image_urls"] = (imgs[0] if imgs else "none"), " | ".join(imgs)
+                done += 1
+            except Blocked:
+                raise
+            except Exception as e:
+                print(f"  skip {r['url']}: {e!r}", flush=True)
+            if i % 10 == 0 or i == len(todo):
+                print(f"  {i}/{len(todo)} done", flush=True)
+            if i % 25 == 0:
+                save_rows(path, rows)
+    except Blocked as e:
+        print(e, file=sys.stderr)
+    except KeyboardInterrupt:
+        print("\nstopped by you", flush=True)
+    finally:
+        save_rows(path, rows)
+    print(f"saved: filled {done} rows in this run", flush=True)
 
 
 def main() -> None:
@@ -194,12 +271,18 @@ def main() -> None:
     ap.add_argument("--delay", type=float, default=5.0, help="base seconds between requests")
     ap.add_argument("--category", default="House", help="realestate.com.kh category, e.g. House, Apartment")
     ap.add_argument("--out", type=Path, default=None, help="default: realestate_kh.csv for House, realestate_kh_<category>.csv otherwise")
+    ap.add_argument("--backfill-images", action="store_true",
+                    help="only fill image links for rows already in the CSV (resumable; use --limit to test)")
     args = ap.parse_args()
     if args.out is None:
         suffix = "" if args.category == "House" else f"_{args.category.lower()}"
         args.out = OUT.with_name(f"realestate_kh{suffix}.csv")
 
     args.out.parent.mkdir(parents=True, exist_ok=True)
+    if args.backfill_images:
+        backfill_images(args.out, args.delay, args.limit)
+        return
+    add_missing_columns(args.out)
     seen = existing_urls(args.out)
     new_file = not args.out.exists() or args.out.stat().st_size == 0
     print(f"{len(seen)} listings already saved", flush=True)

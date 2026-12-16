@@ -17,7 +17,8 @@ const error = ref('')
 const loading = ref(false)
 const view = ref<(typeof views)[number]>('map')
 const settingsOpen = ref(true)
-let formVersion = 0 // lets a reply for an already edited form be ignored
+let requestId = 0 // only the newest request may change the page
+let timer: number | undefined
 
 async function loadOptions() {
   error.value = ''
@@ -29,28 +30,48 @@ async function loadOptions() {
 }
 
 async function estimate() {
-  const version = formVersion
+  const id = ++requestId
   loading.value = true
   error.value = ''
-  result.value = undefined
   try {
     const reply = await predict(toInput())
-    if (version === formVersion) result.value = reply
+    if (id === requestId) result.value = reply
   } catch (e) {
-    error.value = (e as Error).message
+    if (id === requestId) error.value = (e as Error).message
   } finally {
-    loading.value = false
+    if (id === requestId) loading.value = false
   }
 }
 
-// an estimate no longer matches the form once the form is edited
-function clearResult() {
-  formVersion++
+function closeResult() {
+  clearTimeout(timer)
+  requestId++ // an estimate still on its way is dropped
+  loading.value = false
   result.value = undefined
   error.value = ''
 }
 
-watch(form, clearResult, { flush: 'sync' })
+// enough of the form to ask for an estimate
+const ready = () =>
+  form.district !== '' && Number(form.area_m2) >= (options.value?.min_area_m2[form.property_type] ?? 1)
+
+// While an estimate is showing it stays open and follows the form: a moment after the last change it is
+// asked for again, so the new price shows up without pressing the button.
+watch(
+  form,
+  () => {
+    clearTimeout(timer)
+    if (!result.value) {
+      if (loading.value) {
+        requestId++ // the first estimate was for an older form
+        loading.value = false
+      }
+      return
+    }
+    if (ready()) timer = window.setTimeout(estimate, 400)
+  },
+  { flush: 'sync' },
+)
 onMounted(loadOptions)
 </script>
 
@@ -105,7 +126,7 @@ onMounted(loadOptions)
     <main v-if="options" class="flex flex-1 flex-col lg:min-h-0 lg:flex-row">
       <aside
         class="border-b border-neutral-200 lg:shrink-0 lg:overflow-y-auto lg:border-r lg:border-b-0"
-        :class="settingsOpen ? 'lg:w-80' : 'lg:w-12'"
+        :class="settingsOpen ? 'lg:w-[26rem]' : 'lg:w-12'"
       >
         <button
           type="button"
@@ -130,24 +151,19 @@ onMounted(loadOptions)
         v-if="result && view === 'map'"
         class="space-y-6 border-b border-neutral-200 p-4 lg:w-[clamp(22rem,40vw,42rem)] lg:shrink-0 lg:overflow-y-auto lg:border-r lg:border-b-0"
       >
-        <EstimateCard :result="result" />
-        <ResultPanel :result="result" />
+        <EstimateCard :result="result" :class="{ 'opacity-50': loading }" @close="closeResult" />
+        <ResultPanel :result="result" :class="{ 'opacity-50': loading }" />
       </div>
 
       <!-- v-show keeps the map where it was while the grid is open; isolate keeps its z-indexes inside -->
       <div v-show="view === 'map'" class="relative isolate h-96 min-w-0 lg:h-auto lg:flex-1">
         <DistrictMap :options="options" :result="result" />
-        <p
-          class="pointer-events-none absolute top-3 left-3 z-[1000] rounded border border-neutral-300 bg-white px-3 py-1.5 text-xs font-medium"
-        >
-          Median price per m² · {{ form.property_type }}
-        </p>
       </div>
 
       <div v-if="view === 'grid'" class="min-w-0 flex-1 p-4 lg:overflow-y-auto">
         <div v-if="result" class="flex flex-col gap-6 xl:flex-row xl:items-start">
-          <EstimateCard :result="result" class="rounded border border-neutral-200 p-4 xl:w-80 xl:shrink-0" />
-          <ResultPanel :result="result" class="flex-1" />
+          <EstimateCard :result="result" class="rounded border border-neutral-200 p-4 xl:w-80 xl:shrink-0" :class="{ 'opacity-50': loading }" @close="closeResult" />
+          <ResultPanel :result="result" class="flex-1" :class="{ 'opacity-50': loading }" />
         </div>
         <DistrictGrid v-else :options="options" />
       </div>

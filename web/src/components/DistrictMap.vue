@@ -5,9 +5,7 @@ import 'leaflet/dist/leaflet.css'
 import type { Options, Prediction } from '@/api/api'
 import { DISTRICTS, PROVINCES, type LatLng } from '@/coordinates'
 import { form } from '@/form'
-import { shortUsd, usd } from '@/format'
-import AppIcon from './AppIcon.vue'
-import PropertyArt from './PropertyArt.vue'
+import { usd } from '@/format'
 
 const props = defineProps<{ options: Options; result?: Prediction }>()
 
@@ -24,7 +22,7 @@ const stats = computed(() =>
 
 const centre = (): LatLng => DISTRICTS[form.district] ?? PROVINCES[form.province] ?? PROVINCES['Phnom Penh']!
 
-function pin(position: LatLng, text: string, active: boolean) {
+function marker(position: LatLng, text: string, active: boolean) {
   const html = `<span class="pin${active ? ' pin-active' : ''}">${text}</span>`
   return L.marker(position, {
     icon: L.divIcon({ className: '', iconSize: [0, 0], html }),
@@ -32,28 +30,27 @@ function pin(position: LatLng, text: string, active: boolean) {
   })
 }
 
+// a pin with the name of every district; once there is an estimate, a popup with its price opens on the chosen one
 function draw() {
   pins.clearLayers()
   popup.remove()
   for (const s of stats.value) {
     const position = DISTRICTS[s.district]
     if (!position || s.district === form.district) continue
-    pin(position, shortUsd(s.median_price_per_m2), false)
-      .bindTooltip(`${s.district} · ${s.listings} listings`, { direction: 'top', offset: [0, -32] })
+    marker(position, s.district, false)
+      .bindTooltip(`${usd(s.median_price_per_m2)} per m² · ${s.listings} listings`, { direction: 'top', offset: [0, -32] })
       .on('click', () => (form.district = s.district))
       .addTo(pins)
   }
   if (!form.district) return
-  const median = stats.value.find((s) => s.district === form.district)?.median_price_per_m2
-  const text = props.result ? shortUsd(props.result.price_usd) : median ? shortUsd(median) : '●'
-  pin(centre(), text, true).addTo(pins)
+  marker(centre(), form.district, true).addTo(pins)
   if (props.result) popup.setLatLng(centre()).setContent(card.value!).openOn(map)
 }
 
 // with a popup above the pin, the pin sits below the middle of the map
 function focus() {
   const zoom = form.district ? 13 : 12
-  const target = map.project(centre(), zoom).subtract([0, props.result ? 110 : 0])
+  const target = map.project(centre(), zoom).subtract([0, props.result ? 70 : 0])
   map.setView(map.unproject(target, zoom), zoom, { animate: false })
 }
 
@@ -65,15 +62,7 @@ onMounted(() => {
     maxZoom: 18,
   }).addTo(map)
   pins = L.layerGroup().addTo(map)
-  popup = L.popup({
-    closeButton: false,
-    closeOnClick: false,
-    autoClose: false,
-    autoPan: false,
-    offset: [0, -34],
-    minWidth: 240,
-    maxWidth: 240,
-  })
+  popup = L.popup({ closeButton: true, closeOnClick: false, autoClose: false, autoPan: false, offset: [0, -34], minWidth: 220, maxWidth: 220 })
   // the map changes size when panels open or close
   observer = new ResizeObserver(() => {
     map.invalidateSize()
@@ -96,24 +85,14 @@ watch([() => form.province, () => form.district, () => props.result], focus, { f
 
 <template>
   <div class="size-full">
-    <div ref="container" class="size-full" role="region" aria-label="Map of median price per square metre by district" />
+    <div ref="container" class="size-full" role="region" aria-label="Map of the districts" />
     <div class="hidden">
       <div ref="card">
-        <PropertyArt :type="form.property_type" class="h-24 w-full" />
-        <div v-if="result" class="p-3">
-          <span class="block text-xl font-bold">{{ usd(result.price_usd) }}</span>
-          <div class="mt-1 flex flex-wrap gap-x-3 text-xs">
-            <span class="flex items-center gap-1"><AppIcon name="area" />{{ form.area_m2 }} m²</span>
-            <span v-if="typeof form.bedrooms === 'number'" class="flex items-center gap-1">
-              <AppIcon name="bed" />{{ form.bedrooms }} bed
-            </span>
-            <span v-if="typeof form.bathrooms === 'number'" class="flex items-center gap-1">
-              <AppIcon name="bath" />{{ form.bathrooms }} bath
-            </span>
-          </div>
-          <span class="mt-1 block text-xs text-neutral-500">
-            {{ form.property_type }} in {{ form.district }}, {{ form.province }}
-          </span>
+        <div v-if="result" class="p-4">
+          <span class="block text-xs font-medium text-neutral-500">Estimated asking price</span>
+          <span class="block text-2xl font-bold">{{ usd(result.price_usd) }}</span>
+          <span class="block text-sm">{{ usd(result.price_per_m2) }} per m²</span>
+          <span class="mt-1 block text-xs text-neutral-500">{{ form.property_type }} in {{ form.district }}</span>
         </div>
       </div>
     </div>
@@ -158,6 +137,7 @@ watch([() => form.province, () => form.district, () => props.result], focus, { f
   border-width: 2px;
   font-size: 0.95rem;
 }
+/* the popup is a plain card; the close button sits in its corner */
 .leaflet-popup-content-wrapper {
   overflow: hidden;
   padding: 0;

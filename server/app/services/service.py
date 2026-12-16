@@ -2,14 +2,25 @@
 from functools import lru_cache
 
 import numpy as np
+import pandas as pd
 
-from app.database import listings
+from app.database import comparable_listings, listings
 from app.models import model
 from app.schemas.schema import Comparable, DistrictStat, Options, Prediction, PropertyInput
 
 # The same minimums the training data was filtered with (laboratory/data/analysis/filter_data.ipynb).
 MIN_AREA_M2 = {"Condo": 25, "Flat": 25, "House": 30, "Link House": 30, "Shophouse": 30,
                "Twin Villa": 50, "Villa": 50}
+
+# order of the type tabs in the UI
+TYPE_ORDER = ["House", "Link House", "Shophouse", "Villa", "Twin Villa", "Flat", "Condo"]
+
+
+def _type_rank(name: str) -> tuple[int, str]:
+    return (TYPE_ORDER.index(name) if name in TYPE_ORDER else len(TYPE_ORDER), name)
+
+
+MAX_COMPARABLES = 40  # the page shows a few and loads more on request
 
 
 class InvalidInput(ValueError):
@@ -23,7 +34,7 @@ def options() -> Options:
     for (province, district), group in data.groupby(["province", "district"]):
         locations.setdefault(province, {})[district] = sorted(group["commune"].unique())
     return Options(
-        property_types=sorted(data["property_type"].unique()),
+        property_types=sorted(data["property_type"].unique(), key=_type_rank),
         title_deeds=sorted(data["title_deed"].unique()),
         boreys=sorted(data["borey_name"].unique()),
         locations=locations,
@@ -47,17 +58,27 @@ def _district_stats() -> list[DistrictStat]:
 
 def comparables(property_type: str, district: str, area_m2: float,
                 bedrooms: int | None = None, limit: int = 5) -> list[Comparable]:
-    """Listings of the same type, closest in size. Same district first, other districts only to fill up."""
-    data = listings()
-    same_type = data[data["property_type"] == property_type]
+    """Listings of the same type in the same district, closest in size.
 
-    distance = np.abs(np.log(same_type["area_m2"] / area_m2))
-    distance += same_type["area_m2_missing"]  # an imputed area is a poor match
+    Listings with a photo come first; the rest are filled from the training listings (no photo)."""
+    columns = ["property_type", "district", "commune", "borey_name", "area_m2", "area_m2_missing",
+               "bedrooms", "bedrooms_missing", "bathrooms", "bathrooms_missing", "price_usd"]
+    gallery = comparable_listings()
+    pool = listings()[columns].assign(url="", image_url="", image_urls="", has_photo=False)
+    if gallery is not None:
+        photos = gallery[columns + ["url", "image_url", "image_urls"]].assign(has_photo=True)
+        key = ["district", "commune", "area_m2", "price_usd"]  # the same listing, once with and once without a photo
+        pool = pool[~pool.set_index(key).index.isin(photos.set_index(key).index)]
+        pool = pd.concat([photos, pool], ignore_index=True)
+    match = pool[(pool["property_type"] == property_type) & (pool["district"] == district)]
+
+    distance = np.abs(np.log(match["area_m2"] / area_m2))
+    distance += match["area_m2_missing"]  # an imputed area is a poor match
     if bedrooms is not None:
-        distance += 0.15 * (same_type["bedrooms"] - bedrooms).abs()
+        distance += 0.15 * (match["bedrooms"] - bedrooms).abs().where(match["bedrooms_missing"] == 0, 1)
 
-    ranked = same_type.assign(other_district=same_type["district"] != district, distance=distance)
-    ranked = ranked.sort_values(["other_district", "distance"]).head(limit)
+    ranked = match.assign(no_photo=~match["has_photo"], distance=distance)
+    ranked = ranked.sort_values(["no_photo", "distance"]).head(limit)
 
     return [
         Comparable(
@@ -70,9 +91,17 @@ def comparables(property_type: str, district: str, area_m2: float,
             bathrooms=None if r.bathrooms_missing else int(r.bathrooms),
             price_usd=r.price_usd,
             price_per_m2=round(r.price_usd / r.area_m2, 2),
+            **_photo(r),
         )
         for r in ranked.itertuples()
     ]
+
+
+def _photo(row) -> dict:
+    if not row.has_photo:
+        return {}
+    return {"url": row.url, "image_url": row.image_url,
+            "image_urls": [u for u in row.image_urls.split(" | ") if u]}
 
 
 def _check(item: PropertyInput) -> list[str]:
@@ -104,6 +133,7 @@ def valuate(item: PropertyInput) -> Prediction:
     warnings = _check(item)
     price = model.predict_price(item.model_dump())
     low, high = model.price_range(price)
+    baseline, baseline_label, factors = model.explain(item.model_dump())
     return Prediction(
         price_usd=round(price),
         price_low_usd=round(low),
@@ -111,6 +141,9 @@ def valuate(item: PropertyInput) -> Prediction:
         range_coverage=model.RANGE_COVERAGE,
         price_per_m2=round(price / item.area_m2, 2),
         area_type="floor" if item.property_type == "Condo" else "land",
+        baseline_usd=round(baseline),
+        baseline_label=baseline_label,
+        factors=factors,
         warnings=warnings,
-        comparables=comparables(item.property_type, item.district, item.area_m2, item.bedrooms),
+        comparables=comparables(item.property_type, item.district, item.area_m2, item.bedrooms, limit=MAX_COMPARABLES),
     )
