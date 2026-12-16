@@ -11,7 +11,8 @@ from app.services import service
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    model.predictor()  # load at startup, so a missing model or dataset fails right away
+    for segment in model.MODEL_DIRS:  # load at startup, so a missing model or dataset fails right away
+        model.predictor(segment)
     service.options()
     yield
 

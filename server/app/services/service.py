@@ -132,7 +132,7 @@ def _check(item: PropertyInput) -> list[str]:
 def valuate(item: PropertyInput) -> Prediction:
     warnings = _check(item)
     price = model.predict_price(item.model_dump())
-    low, high = model.price_range(price)
+    low, high = model.price_range(price, item.property_type)
     baseline, baseline_label, factors = model.explain(item.model_dump())
     return Prediction(
         price_usd=round(price),

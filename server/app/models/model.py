@@ -1,4 +1,4 @@
-"""The price model behind the API."""
+"""The price models behind the API: one NN for condos, one for landed property (every other type)."""
 import sys
 from functools import lru_cache
 
@@ -10,19 +10,23 @@ from app.database import LAB, listings
 sys.path.insert(0, str(LAB))  # the training code lives in laboratory/
 from engines.neural_network.inference import PricePredictor  # noqa: E402
 
-MODEL_DIR = LAB / "models" / "neural_network" / "filtered"
+MODEL_DIRS = {segment: LAB / "models" / segment / "neural_network" / "base" for segment in ("condo", "landed")}
 RANGE_COVERAGE = 0.8
 
 
-@lru_cache
-def predictor() -> PricePredictor:
-    return PricePredictor(MODEL_DIR / "model.pt")
+def segment(property_type: str) -> str:
+    return "condo" if property_type == "Condo" else "landed"
 
 
 @lru_cache
-def _error_band() -> tuple[float, float]:
-    """10th and 90th percentile of actual / predicted over all rows, each predicted out-of-fold."""
-    test = pd.read_csv(MODEL_DIR / "oof_predictions.csv")
+def predictor(segment: str) -> PricePredictor:
+    return PricePredictor(MODEL_DIRS[segment] / "model.pt")
+
+
+@lru_cache
+def _error_band(segment: str) -> tuple[float, float]:
+    """10th and 90th percentile of actual / predicted over the segment's rows, each predicted out-of-fold."""
+    test = pd.read_csv(MODEL_DIRS[segment] / "oof_predictions.csv")
     low, high = (test["actual"] / test["predicted"]).quantile([0.1, 0.9])
     return float(low), float(high)
 
@@ -59,11 +63,11 @@ def _features(data: dict) -> dict:
 
 
 def predict_price(data: dict) -> float:
-    return predictor().predict([_features(data)])[0]
+    return predictor(segment(data["property_type"])).predict([_features(data)])[0]
 
 
-def price_range(price: float) -> tuple[float, float]:
-    low, high = _error_band()
+def price_range(price: float, property_type: str) -> tuple[float, float]:
+    low, high = _error_band(segment(property_type))
     return price * low, price * high
 
 
@@ -115,7 +119,7 @@ def explain(data: dict) -> tuple[float, str, list[dict]]:
         return out
 
     subsets = [frozenset(s) for r in range(len(names) + 1) for s in combinations(names, r)]
-    prices = dict(zip(subsets, predictor().predict([row(s) for s in subsets])))
+    prices = dict(zip(subsets, predictor(segment(user["property_type"])).predict([row(s) for s in subsets])))
     n = len(names)
     effects = {}
     for name in names:
