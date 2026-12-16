@@ -1,7 +1,7 @@
 """Load a trained price MLP and predict prices.
 
     from engines.neural_network.inference import PricePredictor
-    p = PricePredictor("models/neural_network/model.pt")
+    p = PricePredictor("models/condo/neural_network/base/model.pt")
     p.predict([{"property_type": "Condo", "district": "Chamkar Mon", "area_m2": 60, ...}])
 
 Missing feature keys get neutral defaults (unknown category, 0 for counts/flags);
@@ -20,7 +20,7 @@ from engines.neural_network.preprocessing import Preprocessor
 
 
 class PricePredictor:
-    def __init__(self, path="models/neural_network/model.pt"):
+    def __init__(self, path="models/condo/neural_network/base/model.pt"):
         path = Path(path)
         ckpt = torch.load(path if path.is_absolute() else LAB / path, map_location="cpu", weights_only=False)
         self.pre = Preprocessor.from_state(ckpt["preprocessor"])
