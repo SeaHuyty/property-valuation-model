@@ -47,6 +47,17 @@ class Comparable(BaseModel):
     url: str | None = None
     image_url: str | None = None
     image_urls: list[str] = []
+    similarity: float | None = Field(None, description="Photo search only: 0-1, how alike the photos look")
+
+
+class TypeGuess(BaseModel):
+    property_type: PropertyType
+    probability: float
+
+
+class ImageAnalysis(BaseModel):
+    type_guesses: list[TypeGuess] = Field(description="Most likely first. Types the photo set can't tell apart are low.")
+    similar: list[Comparable] = Field(description="Listings whose photos look most like the upload")
 
 
 class Factor(BaseModel):

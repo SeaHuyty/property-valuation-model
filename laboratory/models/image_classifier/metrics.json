@@ -1,0 +1,75 @@
+{
+  "classes": [
+    "Flat",
+    "House",
+    "Link House",
+    "Shophouse",
+    "Twin Villa",
+    "Villa"
+  ],
+  "photos": 1306,
+  "listings": 315,
+  "per_photo": {
+    "accuracy": 0.4931,
+    "macro_f1": 0.4445
+  },
+  "per_listing_accuracy": 0.6413,
+  "majority_baseline": {
+    "accuracy": 0.3109,
+    "macro_f1": 0.079
+  },
+  "zero_shot_clip": {
+    "accuracy": 0.294,
+    "macro_f1": 0.2083
+  },
+  "confusion_matrix": [
+    [
+      11,
+      17,
+      0,
+      9,
+      0,
+      1
+    ],
+    [
+      26,
+      120,
+      14,
+      38,
+      9,
+      28
+    ],
+    [
+      4,
+      15,
+      80,
+      23,
+      32,
+      19
+    ],
+    [
+      9,
+      34,
+      32,
+      92,
+      15,
+      12
+    ],
+    [
+      5,
+      19,
+      39,
+      19,
+      120,
+      58
+    ],
+    [
+      9,
+      47,
+      42,
+      16,
+      71,
+      221
+    ]
+  ]
+}

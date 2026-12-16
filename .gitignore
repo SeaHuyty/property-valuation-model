@@ -52,3 +52,6 @@ laboratory/data/raw/
 # Python
 __pycache__/
 *.pyc
+
+# downloaded listing photos (cache)
+laboratory/data/images/

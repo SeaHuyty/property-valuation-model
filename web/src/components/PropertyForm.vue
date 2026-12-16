@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import type { Options } from '@/api/api'
 import { form } from '@/form'
 import BoreyPicker from './BoreyPicker.vue'
+import PropertyPhoto from './PropertyPhoto.vue'
 
 const props = defineProps<{ options: Options; loading: boolean }>()
 const emit = defineEmits<{ submit: [] }>()
@@ -38,6 +39,8 @@ function step(key: 'bedrooms' | 'bathrooms', by: 1 | -1, max: number) {
 
 <template>
   <form class="space-y-5" @submit.prevent="emit('submit')">
+    <PropertyPhoto :types="options.property_types" />
+
     <section class="grid grid-cols-2 gap-3">
       <h3 class="col-span-2 text-sm font-semibold">Location</h3>
       <label>

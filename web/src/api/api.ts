@@ -52,6 +52,7 @@ export interface Comparable {
   url?: string | null // the listing on the site it came from
   image_url?: string | null
   image_urls?: string[]
+  similarity?: number | null // photo search only: 0-1
 }
 
 export interface Factor {
@@ -101,3 +102,19 @@ export const predict = (input: PropertyInput) =>
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(input),
   })
+
+export interface TypeGuess {
+  property_type: string
+  probability: number
+}
+
+export interface ImageAnalysis {
+  type_guesses: TypeGuess[] // most likely first
+  similar: Comparable[] // listings whose photos look like the upload
+}
+
+export const analyzeImage = (file: File) => {
+  const body = new FormData()
+  body.append('file', file)
+  return request<ImageAnalysis>('/api/analyze-image', { method: 'POST', body })
+}

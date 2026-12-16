@@ -10,3 +10,7 @@ pyyaml>=6.0
 # tests
 pytest
 httpx
+python-multipart
+transformers
+pillow
+joblib
