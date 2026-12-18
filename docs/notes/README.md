@@ -30,3 +30,4 @@ One note per commit, oldest first. File name = `order_topic.md`; date and commit
 | 2026-12-13 | `9f0f639` | [Switch from 5 seeds to 5-fold CV](24_five-fold-cv.md) |
 | 2026-12-14 | `4c46cb9` | [Config switching and per-fold imputation](25_v2-config.md) |
 | 2026-12-14 | `b27c875` | [v2 Phnom Penh dataset and retrained models](26_v2-data-models.md) |
+| 2026-12-18 | (this commit) | [CatBoost added to the benchmark](27_catboost.md) |

@@ -39,19 +39,23 @@ Caveats worth knowing:
 ## Models and results
 
 Every model is scored with the same 5-fold cross-validation, stratified by property type
-(`laboratory/engines/common.py`). Results are in `laboratory/models/<model>/summary.json`.
+(`laboratory/engines/common.py`), with one model for condos and one for landed property. Results are in
+`laboratory/models/<segment>/<model>/<run>/summary.json`. The scores below pool both segments' out-of-fold
+predictions: every one of the 9,742 listings is predicted once by a model that never saw it.
 
 | Model | R² | Median error | MAE |
 |---|---|---|---|
-| Median price-per-m² baseline | 0.695 | 26.9% | $133k |
-| Linear regression | 0.717 | 26.1% | $127k |
-| Ridge regression | 0.715 | 26.3% | $128k |
-| Neural network (embeddings + MLP, PyTorch) | 0.835 | 18.9% | $92k |
-| **Gradient boosting** (`HistGradientBoostingRegressor`) | **0.904** | **10.0%** | **$58k** |
+| Median price-per-m² baseline | 0.694 | 27.3% | $136k |
+| Linear regression | 0.743 | 24.5% | $125k |
+| Ridge regression | 0.741 | 24.4% | $125k |
+| Neural network (embeddings + MLP, PyTorch) | 0.775 | 22.4% | $116k |
+| CatBoost | 0.757 | 21.3% | $112k |
+| **Gradient boosting** (`HistGradientBoostingRegressor`) | **0.772** | **20.8%** | **$108k** |
 
 Gradient boosting is the best model, as is typical for a table of this size
-(see [`docs/findings/gradient_boosting.md`](docs/findings/gradient_boosting.md)). The web app currently
-serves the neural network. Switching it to gradient boosting is planned.
+(see [`docs/findings/gradient_boosting.md`](docs/findings/gradient_boosting.md)), and is the one the web app
+serves. CatBoost is second: it beats the neural network in all 5 folds and ties gradient boosting on condos
+(19.5% vs 19.7%), but loses to it on landed property in all 5 folds (22.7% vs 21.6%).
 
 ### Photo classifier
 
@@ -103,15 +107,17 @@ Run from `laboratory/`:
 ```bash
 pip install -r requirements.txt
 
-# neural network, 5-fold CV (settings in configs/neural_network_config.yml)
-python -m engines.neural_network.train
+# neural network, 5-fold CV, one run per segment (settings in configs/<segment>_config.yml)
+python -m engines.neural_network.train --config configs/condo_config.yml
+python -m engines.neural_network.train --config configs/landed_config.yml
 
 # photo classifier
 python scripts/build_image_embeddings.py        # downloads listing photos, computes CLIP vectors
 python -m engines.image_classifier.train        # trains and scores the type classifier
 ```
 
-The baselines and gradient boosting are notebooks in `laboratory/engines/<model>/`. Compare all models in
+The baselines, gradient boosting and CatBoost are notebooks in `laboratory/engines/<model>/`; set
+`LAB_CONFIG=configs/<segment>_config.yml` before starting one. Compare all models in
 `laboratory/evaluate/compare_models.ipynb`.
 
 The downloaded photos (`laboratory/data/images/`) are a local cache and are not in git. The computed vectors
@@ -129,5 +135,4 @@ and the trained classifier are committed, so the app runs without them.
 - Predicts asking prices, which usually sit above sale prices.
 - Location is only district, commune and project name, with no coordinates or distance features.
 - The photo classifier needs more labeled photos before it can be relied on.
-- Planned: serve gradient boosting in the app, add XGBoost, LightGBM, CatBoost and Random Forest to the
-  benchmark, hyperparameter tuning, SHAP explanations, and checks for duplicate listings across CV folds.
+- Planned: add XGBoost, LightGBM and Random Forest to the benchmark, hyperparameter tuning, SHAP explanations, and checks for duplicate listings across CV folds.
