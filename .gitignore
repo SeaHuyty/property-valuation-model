@@ -55,3 +55,6 @@ __pycache__/
 
 # downloaded listing photos (cache)
 laboratory/data/images/
+
+# CatBoost training logs
+catboost_info/
